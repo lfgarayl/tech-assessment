@@ -110,7 +110,8 @@ export class QuoteForm implements OnInit {
           if (!isApiError(e)) return;
           if (e.kind === 'validation') {
             const leftover = applyFieldErrors(this.form, e);
-            if (Object.keys(leftover).length > 0) this.notices.showError(e);
+            // Nothing placed on a control (no errors, or none match): the agent still sees the error.
+            if (Object.keys(leftover).length > 0 || Object.keys(e.fieldErrors).length === 0) this.notices.showError(e);
           } else {
             this.notices.showError(e);
           }

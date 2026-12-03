@@ -40,7 +40,7 @@ Mapping to the ADR-001 modules: `Northgate.Domain` has one folder per module (`R
 
 ### D2. Persistence and runtime — PostgreSQL with EF Core, Docker Compose (ADR-002)
 - PostgreSQL 18 through `Npgsql.EntityFrameworkCore.PostgreSQL`. Schema, indexes, concurrency tokens, and triggers (D5, A21) are created by EF Core migrations that the API applies at startup.
-- Column types: money `numeric(12,2)`; business dates `date` (`DateOnly`); timestamps `timestamptz`, held in code as UTC `DateTime` (`TimeProvider.GetUtcNow().UtcDateTime`) so the API serializes them with `Z`, as in the contract.
+- Column types: money `numeric(18,2)`; business dates `date` (`DateOnly`); timestamps `timestamptz`, held in code as UTC `DateTime` (`TimeProvider.GetUtcNow().UtcDateTime`) so the API serializes them with `Z`, as in the contract.
 - `prueba/compose.yaml` runs three services:
   - `db` — `postgres:18`, host port **5433** (override with `NORTHGATE_DB_PORT`; not 5432, which a locally installed PostgreSQL often holds — `dotnet run` would otherwise connect to it), named volume at `/var/lib/postgresql` (the layout of the 18+ images), development-only password. Healthcheck `pg_isready -h 127.0.0.1 -U <user> -d <db>`: plain `pg_isready` uses the Unix socket and can pass while the image's temporary init server is still running.
   - `api` — port 5080; image built from `prueba/src/backend/Dockerfile` (SDK build stage, runtime `mcr.microsoft.com/dotnet/aspnet:10.0`, the default Ubuntu tag — not Alpine or chiseled, which lack time zone data; `curl` installed for the healthcheck; runs as the non-root `app` user via `USER $APP_UID`). Environment: `ASPNETCORE_ENVIRONMENT=Production`, `ASPNETCORE_HTTP_PORTS=5080`, `ConnectionStrings__Northgate`, `Seed__Enabled=true`. Starts when `db` is healthy; `restart: on-failure`; healthcheck `curl -f http://localhost:5080/health/ready`.
@@ -73,7 +73,7 @@ One **Problem Details writer** builds every error response: `type` (`https://nor
 - "Today" comes from one `BusinessClock` service: `TimeProvider.GetUtcNow()` converted to `Europe/Madrid` with `TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid")`, returned as `DateOnly` (A11). A startup check resolves the zone, so a missing zone fails at start. Timestamps (`recordedAt`) are UTC from the same `TimeProvider`.
 - Tests use `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) to pin "today" to the scenario's date.
 - Term end: `start.AddYears(1).AddDays(-1)`, except a 29 February start, which ends on 28 February of the next year (A07). Term days = `end.DayNumber − start.DayNumber + 1`; days remaining from E = `end.DayNumber − E.DayNumber + 1` (A05, A06).
-- Money is stored as `numeric(12,2)`; values are already rounded or validated to 2 decimals before they are stored. Money is calculated in C# only: net premium is summed in memory from a policy's movements (a handful of rows).
+- Money is stored as `numeric(18,2)`; values are already rounded or validated to 2 decimals before they are stored. Money is calculated in C# only: net premium is summed in memory from a policy's movements (a handful of rows).
 
 ### D5. Premium ledger is append-only (ADR-005)
 - `PremiumMovements` table: no update or delete paths in code; the entity exposes no setters after construction.
@@ -119,7 +119,7 @@ Concurrent requests serialize on the row (or on the first insert of a new year),
 
 Concurrency: an integer `Version` column on `Quotes` and `Policies` configured as an EF concurrency token. **Every** change increments it: a review decision on the quote; issue (the quote's `Version` is incremented, and its Issued status is derived from the new policy); an endorsement or cancellation on the policy, even though an endorsement otherwise only inserts `PolicyVersions` and `PremiumMovements` rows. A stale write raises `DbUpdateConcurrencyException` → 409. The unique index on `Policies.QuoteId` guarantees at most one policy per quote even if two requests pass the status check at once. `Version` is not exposed to clients (no ETag / If-Match): only overlapping requests are detected, which is what A21 requires.
 
-Search: `BusinessNameSearch` stores `ToUpperInvariant()` of the trimmed name when the policy is written. The query is upper-cased the same way and matched on that column with `string.Contains`, which Npgsql translates to `strpos`, so `%` and `_` in the query need no escaping. The policy-number prefix match uses `StartsWith`, which Npgsql translates to `LIKE` with escaping. Case folding is defined by .NET, not by the database collation, so "CAFÉ" matches "Café" in every environment. Accent-insensitive matching is out of scope.
+Search: `BusinessNameSearch` stores `ToUpperInvariant()` of the trimmed name when the policy is written. The query is trimmed and upper-cased the same way; `\`, `%` and `_` are escaped, and it is matched with SQL `LIKE`: a substring match on that column and a prefix match on the policy number (stored upper-case, so a lower-case number query also matches). Case folding is defined by .NET, not by the database collation, so "CAFÉ" matches "Café" in every environment. Accent-insensitive matching is out of scope.
 
 Ordering is stable for pagination: policies by `IssuedAt DESC, Id DESC`; quotes by `CreatedAt DESC, Id DESC`.
 

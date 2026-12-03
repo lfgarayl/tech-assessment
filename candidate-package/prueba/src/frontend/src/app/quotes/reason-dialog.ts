@@ -67,7 +67,7 @@ export class ReasonDialog {
         if (!isApiError(e)) return;
         if (e.kind === 'validation') {
           const leftover = applyFieldErrors(this.form, e);
-          if (Object.keys(leftover).length === 0) return;
+          if (Object.keys(leftover).length === 0 && Object.keys(e.fieldErrors).length > 0) return;
         }
         this.failed.emit(e);
       },

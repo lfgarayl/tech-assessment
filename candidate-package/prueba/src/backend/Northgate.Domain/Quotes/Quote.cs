@@ -75,7 +75,7 @@ public sealed class Quote
     public void Reject(string agent, string reason, DateOnly today, DateTime decidedAt) =>
         Decide(ReviewOutcome.Rejected, agent, reason, today, decidedAt);
 
-    public void MarkIssued(string policyNumber)
+    internal void MarkIssued(string policyNumber)
     {
         _issuedPolicyNumber = policyNumber;
         Version++;

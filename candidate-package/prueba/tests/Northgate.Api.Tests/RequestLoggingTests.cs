@@ -83,6 +83,47 @@ public class RequestLoggingTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Rejected_attempt_is_logged_on_the_real_issue_route()
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+        factory.SetToday(2026, 12, 1);
+        var number = await client.CreateQuoteOkAsync("ana", startDate: "2026-12-15");
+        factory.SetToday(2027, 1, 1);
+
+        var response = await client.IssueAsync(number, "ana");
+
+        await response.AssertProblemAsync(422, "QUOTE_EXPIRED");
+        var entry = Assert.Single(factory.Logs.RequestEntries(), r => r.State("StatusCode") == "422");
+        Assert.Equal("QUOTE_EXPIRED", entry.State("ErrorCode"));
+        Assert.Equal("ana", entry.ScopeValues().GetValueOrDefault("Agent"));
+    }
+
+    [Fact]
+    public async Task Bodies_are_not_logged_on_the_real_quote_route()
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+
+        factory.SetToday(2026, 12, 1);
+
+        var response = await client.CreateQuoteAsync("ana", businessName: "Café Central");
+
+        Assert.Equal(201, (int)response.StatusCode);
+        Assert.NotEmpty(factory.Logs.RequestEntries()); // guards against a vacuous pass
+        foreach (var record in factory.Logs.GetSnapshot())
+        {
+            var text = string.Join('\n',
+                record.Message,
+                record.Exception?.ToString(),
+                record.State is IEnumerable<KeyValuePair<string, string?>> state ? string.Join(';', state.Select(p => $"{p.Key}={p.Value}")) : "",
+                string.Join(';', record.ScopeValues().Select(p => $"{p.Key}={p.Value}")));
+            Assert.DoesNotContain("Café Central", text);
+            Assert.DoesNotContain("Caf\\u00E9", text);
+        }
+    }
+
+    [Fact]
     public async Task Bodies_are_not_logged_on_success_or_on_failure()
     {
         var (factory, client) = await StartAsync();

@@ -116,4 +116,25 @@ describe('Policy detail', () => {
     expect((el.querySelector('.endorse [formcontrolname="newInsuredValue"]') as HTMLInputElement).value).toBe('5000');
     expect(TestBed.inject(NoticeService).notice()).toBeNull();
   });
+
+  it('VALIDATION_FAILED without field errors shows a notice', async () => {
+    const endorse = vi.fn().mockReturnValue(throwError(() => apiError('VALIDATION_FAILED', { status: 400 })));
+    const fixture = setup({ get: () => of(active()), endorse });
+    const el = await render(fixture);
+    fill(el, 'endorse', { newInsuredValue: '5000', effectiveDate: '2027-09-14', reason: 'More stock' });
+    (el.querySelector('.endorse form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(TestBed.inject(NoticeService).notice()).not.toBeNull();
+  });
+
+  it('endorsement with an empty insured value shows required and does not call the service', async () => {
+    const endorse = vi.fn();
+    const fixture = setup({ get: () => of(active()), endorse });
+    const el = await render(fixture);
+    fill(el, 'endorse', { effectiveDate: '2027-09-14', reason: 'More stock' });
+    (el.querySelector('.endorse form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(endorse).not.toHaveBeenCalled();
+    expect(el.querySelector('.endorse .field-error')?.textContent).toContain('required');
+  });
 });

@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { ApiError, isApiError } from '../core/api-error';
@@ -56,6 +56,14 @@ export class PolicyChangeForm {
     reason: this.fb.control('', (c) => (String(c.value ?? '').trim() ? null : { required: true })),
   });
 
+  constructor() {
+    // The required check depends on an input that is bound after the controls are created.
+    effect(() => {
+      this.withInsuredValue();
+      this.form.controls.newInsuredValue.updateValueAndValidity();
+    });
+  }
+
   protected message(name: 'newInsuredValue' | 'effectiveDate' | 'reason'): string | null {
     const c = this.form.controls[name];
     return fieldErrorMessage(c) ?? (c.touched && c.errors?.['required'] ? 'This field is required.' : null);
@@ -77,7 +85,10 @@ export class PolicyChangeForm {
       error: (e: unknown) => {
         this.busy.set(false);
         if (!isApiError(e)) return;
-        if (e.kind === 'validation' && Object.keys(applyFieldErrors(this.form, e)).length === 0) return;
+        if (e.kind === 'validation') {
+          const leftover = applyFieldErrors(this.form, e);
+          if (Object.keys(leftover).length === 0 && Object.keys(e.fieldErrors).length > 0) return;
+        }
         this.failed.emit(e);
       },
     });

@@ -77,10 +77,10 @@ How to read this list:
 
 ## 12. Integration and independent review — owners: checker (Haiku), spec-reviewer (Opus), main session
 
-- [ ] 12.1 checker: with Docker running, run all backend and frontend tests and `openspec validate --all --strict`; grep for `DateTime.Now`, `DateTime.UtcNow`, `double`/`float` money; verify all PASS
+- [x] 12.1 checker: with Docker running, run all backend and frontend tests and `openspec validate --all --strict`; grep for `DateTime.Now`, `DateTime.UtcNow`, `double`/`float` money; verify all PASS
 - [ ] 12.2 Add the `web` service (port 4200, built from `prueba/src/frontend/Dockerfile`, starts when `api` is healthy) to `prueba/compose.yaml`; run `docker compose up --build` from a clean clone following the README steps; walk through quote → review → issue → endorse → cancel → history → search; verify each step against the scenarios and record the result
-- [ ] 12.3 spec-reviewer (fresh context, spec + diff only): traceability matrix requirement → scenario → test → code, findings ranked by severity; verify every blocker and major finding is fixed or explicitly accepted in the README
-- [ ] 12.4 Main session: fill every README section (AI tools, spec summary, decisions, discarded options, corrections from `ai-log.md`, how to run, observations and cuts); verify no section still says "(your answer)"
+- [x] 12.3 spec-reviewer (fresh context, spec + diff only): traceability matrix requirement → scenario → test → code, findings ranked by severity; verify every blocker and major finding is fixed or explicitly accepted in the README
+- [x] 12.4 Main session: fill every README section (AI tools, spec summary, decisions, discarded options, corrections from `ai-log.md`, how to run, observations and cuts); verify no section still says "(your answer)"
 
 ## Workflow follow-up
 

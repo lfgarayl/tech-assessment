@@ -1,6 +1,7 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { EMPTY } from 'rxjs';
 import { ApiError, isApiError } from '../core/api-error';
 import { NoticeService } from '../core/notice.service';
 import { PoliciesService } from './policies.service';
@@ -85,8 +86,11 @@ export class PolicyDetailPage {
   }
 
   protected endorseSender(number: string) {
-    return (c: PolicyChange) =>
-      this.policies.endorse(number, { newInsuredValue: c.newInsuredValue ?? 0, effectiveDate: c.effectiveDate, reason: c.reason });
+    return (c: PolicyChange) => {
+      // The form blocks a missing value; never invent a 0.
+      if (c.newInsuredValue === null) return EMPTY;
+      return this.policies.endorse(number, { newInsuredValue: c.newInsuredValue, effectiveDate: c.effectiveDate, reason: c.reason });
+    };
   }
 
   protected cancelSender(number: string) {

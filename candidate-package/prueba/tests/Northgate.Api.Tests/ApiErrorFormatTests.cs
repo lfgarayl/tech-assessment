@@ -117,6 +117,32 @@ public class ApiErrorFormatTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Known_route_with_unsupported_method_is_405_METHOD_NOT_ALLOWED()
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+
+        var response = await client.DeleteAsync("/api/quotes");
+
+        await response.AssertProblemAsync(405, "METHOD_NOT_ALLOWED");
+    }
+
+    [Theory]
+    [InlineData("pageSize=101", "pageSize", "OUT_OF_RANGE")]
+    [InlineData("page=abc", "page", "INVALID_FORMAT")]
+    [InlineData("status=Foo", "status", "INVALID_VALUE")]
+    public async Task Quote_list_query_errors_are_400_VALIDATION_FAILED_with_field_code(string query, string field, string code)
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+
+        var response = await client.GetAsync("/api/quotes?" + query);
+
+        var problem = await response.AssertProblemAsync(400, "VALIDATION_FAILED");
+        Assert.Contains(code, problem.FieldErrorCodes(field));
+    }
+
+    [Fact]
     public async Task Agent_name_too_long_is_400_VALIDATION_FAILED_with_TOO_LONG_on_the_header()
     {
         var (factory, client) = await StartAsync();

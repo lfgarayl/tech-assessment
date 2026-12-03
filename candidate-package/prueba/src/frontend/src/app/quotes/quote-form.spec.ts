@@ -110,4 +110,15 @@ describe('New quote form', () => {
       expect(text).toContain(t);
     }
   });
+
+  it('VALIDATION_FAILED without field errors shows a notice', async () => {
+    const create = vi.fn().mockReturnValue(throwError(() => apiError('VALIDATION_FAILED', { status: 400 })));
+    const fixture = setup(create);
+    TestBed.inject(AgentService).setName('ana');
+    await fixture.whenStable();
+    await fill(fixture, 'Blue Fern', 'Office', '5000', '2026-12-15');
+    ((fixture.nativeElement as HTMLElement).querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    expect(TestBed.inject(NoticeService).notice()).not.toBeNull();
+  });
 });
