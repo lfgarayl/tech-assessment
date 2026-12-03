@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Northgate.Api.Common;
 using Northgate.Api.Infrastructure;
+using Northgate.Api.Quotes;
 using Northgate.Api.Reference;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,7 +27,7 @@ builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true)
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddReference();
+builder.Services.AddQuotes();
 builder.Services.AddHealthChecks().AddDbContextCheck<NorthgateDbContext>(tags: ["ready"]);
 
 var app = builder.Build();
@@ -50,6 +51,7 @@ app.UseStatusCodePages(context => context.HttpContext.Response.StatusCode switch
     _ => Task.CompletedTask,
 });
 app.MapReference();
+app.MapQuotes();
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 

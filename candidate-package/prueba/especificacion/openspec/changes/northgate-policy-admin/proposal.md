@@ -66,7 +66,7 @@ Each assumption resolves an ambiguity in `ENUNCIADO.md`. They were agreed before
 
 **Quote review (R07)**
 - **A22** A quote requires review when its insured value is above 1,000,000.00, or when its business type is Restaurant or Workshop and its insured value is above 750,000.00. Rationale: high exposure, and trades with higher fire risk (kitchens, machinery). Thresholds and types are configuration; a quote keeps the reasons evaluated when it was created.
-- **A23** Approving or rejecting needs a reason and must be done by a different agent from the one who created the quote (four-eyes). Approval does not extend the 30-day validity.
+- **A23** Approving or rejecting needs a reason and must be done by a different agent from the one who created the quote (four-eyes); agent names are compared ignoring case and surrounding spaces, so "Ana" counts as "ana". When a decision breaks both the status rule and four-eyes, the status error wins, so the error agrees with the status the agent sees. Approval does not extend the 30-day validity.
 
 **Errors**
 - **A24** Errors use RFC 9457 Problem Details with a stable `code`: 400 for malformed or invalid input, 404 for unknown resources, 409 for concurrency conflicts, 422 for business-rule violations.

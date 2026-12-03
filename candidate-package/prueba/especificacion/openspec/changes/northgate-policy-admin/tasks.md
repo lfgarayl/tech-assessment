@@ -33,9 +33,9 @@ How to read this list:
 
 ## 5. Quotes and review — owners: test-writer → backend-dev · Track A
 
-- [ ] 5.1 test-writer: tests for all `quote-management` scenarios, all `quote-review` scenarios except "Current rule readable" (done in 3.1), the `api-errors` field-code scenarios that use the quote form, "Unknown quote on review decision", and "Concurrent creations get distinct numbers"; domain rules as unit tests (proposing `Quote` signatures per D12), HTTP behavior as integration tests with `FakeTimeProvider`; verify they fail
-- [ ] 5.2 backend-dev: `Quotes` and `NumberSequences` tables + migration, numbering by Madrid creation year with the atomic upsert of design.md D6 inside an explicit transaction, nullable request value fields, validators registered in DI (FluentValidation 12 core has no DI extension: add `FluentValidation.DependencyInjectionExtensions` 12.x or register each `IValidator<T>` explicitly), derived quote status, review evaluation storing `{code, message}`, `IOptions<QuoteReviewOptions>` with `ValidateOnStart`; verify the domain tests from 5.1 pass
-- [ ] 5.3 backend-dev: endpoints create / list / get / approve / reject with validators, four-eyes check, and `Version` concurrency token; verify all 5.1 tests pass, including "Concurrent decisions"
+- [x] 5.1 test-writer: tests for all `quote-management` scenarios, all `quote-review` scenarios except "Current rule readable" (done in 3.1), the `api-errors` field-code scenarios that use the quote form, "Unknown quote on review decision", and "Concurrent creations get distinct numbers"; domain rules as unit tests (proposing `Quote` signatures per D12), HTTP behavior as integration tests with `FakeTimeProvider`; verify they fail
+- [x] 5.2 backend-dev: `Quotes` and `NumberSequences` tables + migration, numbering by Madrid creation year with the atomic upsert of design.md D6 inside an explicit transaction, nullable request value fields, validators registered in DI (FluentValidation 12 core has no DI extension: add `FluentValidation.DependencyInjectionExtensions` 12.x or register each `IValidator<T>` explicitly), derived quote status, review evaluation storing `{code, message}`, `IOptions<QuoteReviewOptions>` with `ValidateOnStart`; verify the domain tests from 5.1 pass
+- [x] 5.3 backend-dev: endpoints create / list / get / approve / reject with validators, four-eyes check, and `Version` concurrency token; verify all 5.1 tests pass, including "Concurrent decisions"
 
 ## 6. Issue and premium ledger — owners: test-writer → backend-dev · Track A
 

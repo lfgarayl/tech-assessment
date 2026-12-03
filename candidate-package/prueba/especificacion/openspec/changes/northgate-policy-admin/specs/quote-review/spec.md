@@ -80,12 +80,22 @@ Source: R07. An agent SHALL approve or reject a PendingReview quote with a reaso
 - **THEN** exactly one decision is stored and the other request receives 409 CONFLICT or 422 QUOTE_NOT_PENDING_REVIEW
 
 ### Requirement: Four-eyes review
-Source: R07. The agent who decides a review SHALL be different from the agent who created the quote; otherwise the response is 422 SELF_APPROVAL_NOT_ALLOWED (A23).
+Source: R07. The agent who decides a review SHALL be different from the agent who created the quote; otherwise the response is 422 SELF_APPROVAL_NOT_ALLOWED (A23). Agent names SHALL be compared ignoring case and surrounding spaces. The four-eyes check applies only to a PendingReview quote; for any other status the status error of "Decision only on quotes pending review" is returned instead.
 
 #### Scenario: Creator tries to approve
 - **GIVEN** quote Q-2026-000005 was created by "ana" and is PendingReview
 - **WHEN** agent "ana" approves it
 - **THEN** the response is 422 SELF_APPROVAL_NOT_ALLOWED and the quote stays PendingReview
+
+#### Scenario: Creator with a different case
+- **GIVEN** quote Q-2026-000005 was created by "ana" and is PendingReview
+- **WHEN** agent " Ana " approves it
+- **THEN** the response is 422 SELF_APPROVAL_NOT_ALLOWED
+
+#### Scenario: Creator decides an expired quote
+- **GIVEN** a quote created by "ana" with review required, now Expired
+- **WHEN** agent "ana" approves it
+- **THEN** the response is 422 QUOTE_EXPIRED
 
 ### Requirement: Decision only on quotes pending review
 Source: R07. Approving or rejecting a quote whose status is not PendingReview SHALL return 422: QUOTE_EXPIRED if it is expired, otherwise QUOTE_NOT_PENDING_REVIEW.

@@ -11,7 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace Northgate.Api.Tests.Infrastructure;
 
 /// <summary>API host in environment Testing over one test database, with a fake clock and captured logs.</summary>
-public sealed class ApiFactory(string connectionString) : WebApplicationFactory<Program>
+public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<string, string?>? extraConfiguration = null) : WebApplicationFactory<Program>
 {
     public FakeTimeProvider Time { get; } = new(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
 
@@ -24,7 +24,7 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
         {
             ["ConnectionStrings:Northgate"] = connectionString,
             ["Seed:Enabled"] = "false",
-        }));
+        }).AddInMemoryCollection(extraConfiguration ?? new Dictionary<string, string?>()));
         builder.ConfigureServices(services =>
         {
             services.AddSingleton<TimeProvider>(Time);

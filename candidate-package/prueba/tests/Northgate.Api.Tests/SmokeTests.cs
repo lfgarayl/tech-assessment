@@ -7,8 +7,8 @@ namespace Northgate.Api.Tests;
 [Collection(PostgresCollection.Name)]
 public class SmokeTests(PostgresFixture postgres)
 {
-    // Both tests do the same thing: they assert the database is empty and then dirty it.
-    // If databases were shared, whichever test ran second would fail.
+    // Both tests do the same thing: they assert the database is fresh (migrated, no marker from another test)
+    // and then dirty it. If databases were shared, whichever test ran second would fail.
     [Fact]
     public Task Test_database_is_isolated_and_empty_A() => AssertFreshDatabaseThenDirtyIt();
 
@@ -51,7 +51,8 @@ public class SmokeTests(PostgresFixture postgres)
             while (await reader.ReadAsync()) names.Add(reader.GetString(0));
         }
 
-        Assert.Equal(["__EFMigrationsHistory"], names);
+        Assert.Contains("__EFMigrationsHistory", names);
+        Assert.DoesNotContain("isolation_marker", names);
 
         await using var dirty = new NpgsqlCommand("CREATE TABLE isolation_marker (id int)", connection);
         await dirty.ExecuteNonQueryAsync();
