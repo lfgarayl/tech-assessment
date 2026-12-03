@@ -57,11 +57,11 @@ How to read this list:
 
 ## 9. Frontend foundation — owner: frontend-dev (Sonnet) · Track B (parallel with Track A)
 
-- [ ] 9.1 Create the Angular 21 app in `prueba/src/frontend/` (standalone, routing, strict mode), dev proxy `/api` → `http://localhost:5080`; verify `npm run build` and `npm test` succeed
-- [ ] 9.2 Generate API types from the contract with `openapi-typescript` into `src/app/api/schema.ts` with an npm script; verify the script regenerates the file without diffs
-- [ ] 9.3 App shell: top bar with agent name (localStorage), navigation, notice area; `X-Agent-Name` interceptor; tests first: writes carry the header, reads work without it, write buttons are disabled until a name is set; verify tests pass
-- [ ] 9.4 Error handling: parse Problem Details into `ApiError`, messages mapped from code (QUOTE_EXPIRED, QUOTE_START_DATE_PASSED, SELF_APPROVAL_NOT_ALLOWED, CONFLICT, and the rest of the catalogue), fallback to `detail`, network failure, field errors copied onto form controls; tests first for every frontend scenario in `api-errors`; verify tests pass
-- [ ] 9.5 Container for the frontend (design.md D2): `prueba/src/frontend/Dockerfile` (Node 24 build stage, then nginx) and `nginx.conf` (serve the built app, fallback to `index.html` for client routes, forward `/api/` to `http://api:5080`); do not edit `prueba/compose.yaml` (see 12.2); verify `docker build` succeeds and the container serves the app on port 80
+- [x] 9.1 Create the Angular 21 app in `prueba/src/frontend/` (standalone, routing, strict mode), dev proxy `/api` → `http://localhost:5080`; verify `npm run build` and `npm test` succeed
+- [x] 9.2 Generate API types from the contract with `openapi-typescript` into `src/app/api/schema.ts` with an npm script; verify the script regenerates the file without diffs
+- [x] 9.3 App shell: top bar with agent name (localStorage), navigation, notice area; `X-Agent-Name` interceptor; tests first: writes carry the header, reads work without it, write buttons are disabled until a name is set; verify tests pass
+- [x] 9.4 Error handling: parse Problem Details into `ApiError`, messages mapped from code (QUOTE_EXPIRED, QUOTE_START_DATE_PASSED, SELF_APPROVAL_NOT_ALLOWED, CONFLICT, and the rest of the catalogue), fallback to `detail`, network failure, field errors copied onto form controls; tests first for every frontend scenario in `api-errors`; verify tests pass
+- [x] 9.5 Container for the frontend (design.md D2): `prueba/src/frontend/Dockerfile` (Node 24 build stage, then nginx) and `nginx.conf` (serve the built app, fallback to `index.html` for client routes, forward `/api/` to `http://api:5080`); do not edit `prueba/compose.yaml` (see 12.2); verify `docker build` succeeds and the container serves the app on port 80
 
 ## 10. Frontend quotes — owner: frontend-dev · Track B
 
