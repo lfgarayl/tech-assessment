@@ -65,9 +65,9 @@ How to read this list:
 
 ## 10. Frontend quotes — owner: frontend-dev · Track B
 
-- [ ] 10.1 New quote form (business types from `/api/reference`), a panel explaining the **current review rule** from `/api/reference`, result panel with premium, validity, status, review reasons; tests first: API field errors appear at the fields and the rule panel shows the configured thresholds; verify tests pass
-- [ ] 10.2 Quote list with status filter and pagination (review queue), quote detail with Issue / Approve / Reject (reason dialog) shown according to status; tests first for which actions appear per status; verify tests pass
-- [ ] 10.3 After Issue, navigate to the new policy detail; on 409 reload the quote; verify with component tests using a mocked service
+- [x] 10.1 New quote form (business types from `/api/reference`), a panel explaining the **current review rule** from `/api/reference`, result panel with premium, validity, status, review reasons; tests first: API field errors appear at the fields and the rule panel shows the configured thresholds; verify tests pass
+- [x] 10.2 Quote list with status filter and pagination (review queue), quote detail with Issue / Approve / Reject (reason dialog) shown according to status; tests first for which actions appear per status; verify tests pass
+- [x] 10.3 After Issue, navigate to the new policy detail; on 409 reload the quote; verify with component tests using a mocked service
 
 ## 11. Frontend policies — owner: frontend-dev · Track B
 
