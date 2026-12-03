@@ -7,7 +7,7 @@ Write each answer under the block with the same id. Decision first, then reasoni
 ## Q01
 *About 200 words.*
 
-(your answer)
+The first thing to do is to diagnose the execution plan to mitigate  and in parallel create a better index, reason, maybe it was a execution plan in cache for a specific customer and not a large one, in parallel we need to take a look at the index, it is not working as expected so
 
 ---
 

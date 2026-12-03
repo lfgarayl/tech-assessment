@@ -48,18 +48,7 @@ public static class QuoteEndpoints
         var today = clock.Today;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
-        // One atomic statement (design D6): concurrent requests serialize on the row and never share a number.
-        // A raw command is used because EF would wrap an INSERT ... RETURNING in a subquery.
-        await using var command = db.Database.GetDbConnection().CreateCommand();
-        command.Transaction = transaction.GetDbTransaction();
-        command.CommandText = """
-            INSERT INTO "NumberSequences" ("Prefix", "Year", "LastValue") VALUES (@prefix, @year, 1)
-            ON CONFLICT ("Prefix", "Year") DO UPDATE SET "LastValue" = "NumberSequences"."LastValue" + 1
-            RETURNING "LastValue"
-            """;
-        AddParameter(command, "prefix", QuotePrefix);
-        AddParameter(command, "year", today.Year);
-        var number = Convert.ToInt32(await command.ExecuteScalarAsync(ct));
+        var number = await NumberAllocator.NextAsync(db, transaction, QuotePrefix, today.Year, ct);
 
         var quote = Quote.Create($"{QuotePrefix}-{today.Year:D4}-{number:D6}", request.BusinessName!.Trim(),
             Enum.Parse<BusinessType>(request.BusinessType!), request.InsuredValue!.Value, request.StartDate!.Value,
@@ -69,14 +58,6 @@ public static class QuoteEndpoints
         await transaction.CommitAsync(ct);
 
         return Results.Created($"/api/quotes/{quote.QuoteNumber}", QuoteResponse.From(quote, today));
-    }
-
-    private static void AddParameter(System.Data.Common.DbCommand command, string name, object value)
-    {
-        var parameter = command.CreateParameter();
-        parameter.ParameterName = name;
-        parameter.Value = value;
-        command.Parameters.Add(parameter);
     }
 
     private static async Task<IResult> GetAsync(string quoteNumber, NorthgateDbContext db, BusinessClock clock, CancellationToken ct)
@@ -91,7 +72,7 @@ public static class QuoteEndpoints
         var page = query.Page is null ? 1 : ListQuotesQueryValidator.Parse(query.Page);
         var pageSize = query.PageSize is null ? ListQuotesQueryValidator.DefaultPageSize : ListQuotesQueryValidator.Parse(query.PageSize);
 
-        var quotes = db.Quotes.AsNoTracking();
+        IQueryable<Quote> quotes = db.Quotes.AsNoTracking().Include(q => q.Policy);
         if (!string.IsNullOrEmpty(query.Status)) quotes = quotes.WhereStatus(Enum.Parse<QuoteStatus>(query.Status), today);
 
         var totalCount = await quotes.CountAsync(ct);
@@ -118,11 +99,11 @@ public static class QuoteEndpoints
         return Results.Ok(QuoteResponse.From(quote, today));
     }
 
-    private static async Task<Quote> FindAsync(NorthgateDbContext db, string quoteNumber, bool track, CancellationToken ct)
+    internal static async Task<Quote> FindAsync(NorthgateDbContext db, string quoteNumber, bool track, CancellationToken ct)
     {
         var notFound = new NotFoundException($"Quote {quoteNumber} was not found.");
         if (!QuoteNumberFormat.IsValid(quoteNumber)) throw notFound;
-        var quotes = track ? db.Quotes : db.Quotes.AsNoTracking();
+        var quotes = (track ? db.Quotes : db.Quotes.AsNoTracking()).Include(q => q.Policy);
         return await quotes.FirstOrDefaultAsync(q => q.QuoteNumber == quoteNumber, ct) ?? throw notFound;
     }
 }
@@ -140,15 +121,19 @@ internal static class QuoteQueries
     public static IQueryable<Quote> WhereStatus(this IQueryable<Quote> quotes, QuoteStatus status, DateOnly today)
     {
         var lastExpiredCreation = today.AddDays(-RatingConstants.QuoteValidityDays - 1); // CreatedOn <= this means today > CreatedOn + 30
-        // Issued needs the policy table (task group 6): until then no quote is Issued.
+        // Issued is derived from the policy (design D6) and takes precedence over every other status.
         return status switch
         {
-            QuoteStatus.Issued => quotes.Where(_ => false),
-            QuoteStatus.Rejected => quotes.Where(q => q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected),
-            QuoteStatus.Expired => quotes.Where(q => !(q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected)
+            QuoteStatus.Issued => quotes.Where(q => q.Policy != null),
+            QuoteStatus.Rejected => quotes.Where(q => q.Policy == null
+                && q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected),
+            QuoteStatus.Expired => quotes.Where(q => q.Policy == null
+                && !(q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected)
                 && q.CreatedOn <= lastExpiredCreation),
-            QuoteStatus.PendingReview => quotes.Where(q => q.ReviewDecision == null && q.ReviewRequired && q.CreatedOn > lastExpiredCreation),
-            _ => quotes.Where(q => !(q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected)
+            QuoteStatus.PendingReview => quotes.Where(q => q.Policy == null
+                && q.ReviewDecision == null && q.ReviewRequired && q.CreatedOn > lastExpiredCreation),
+            _ => quotes.Where(q => q.Policy == null
+                && !(q.ReviewDecision != null && q.ReviewDecision.Outcome == ReviewOutcome.Rejected)
                 && q.CreatedOn > lastExpiredCreation && (q.ReviewDecision != null || !q.ReviewRequired)),
         };
     }

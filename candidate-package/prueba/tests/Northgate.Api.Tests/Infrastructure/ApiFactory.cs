@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Testing;
 using Microsoft.Extensions.Time.Testing;
+using Npgsql;
 
 namespace Northgate.Api.Tests.Infrastructure;
 
@@ -17,6 +18,19 @@ public sealed class ApiFactory(string connectionString, IReadOnlyDictionary<stri
 
     public FakeLogCollector Logs => Services.GetRequiredService<FakeLogCollector>();
 
+
+    /// <summary>Releases the pooled connections of this factory's database so that many tests do not exhaust the server's connection limit.</summary>
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing) ReleaseConnections();
+    }
+
+    private void ReleaseConnections()
+    {
+        using var connection = new NpgsqlConnection(connectionString);
+        NpgsqlConnection.ClearPool(connection);
+    }
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");

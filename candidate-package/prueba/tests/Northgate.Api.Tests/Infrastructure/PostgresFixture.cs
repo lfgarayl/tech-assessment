@@ -9,7 +9,9 @@ namespace Northgate.Api.Tests.Infrastructure;
 public sealed class PostgresFixture : IAsyncLifetime
 {
     private const string TemplateName = "northgate_template";
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18").Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18")
+        .WithCommand("-c", "max_connections=500") // every test has its own database and pool; the default of 100 is exhausted
+        .Build();
 
     public async Task InitializeAsync()
     {

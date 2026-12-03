@@ -2,8 +2,10 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Northgate.Api.Common;
 using Northgate.Api.Infrastructure;
+using Northgate.Api.Policies;
 using Northgate.Api.Quotes;
 using Northgate.Api.Reference;
 
@@ -21,13 +23,15 @@ builder.Services.AddSingleton<BusinessClock>();
 
 // No retrying execution strategy (D2). The connection string is read lazily so test hosts can override it.
 builder.Services.AddDbContext<NorthgateDbContext>((sp, options) =>
-    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Northgate")));
+    options.UseNpgsql(sp.GetRequiredService<IConfiguration>().GetConnectionString("Northgate"))
+        .AddInterceptors(sp.GetServices<IInterceptor>()));
 
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddQuotes();
+builder.Services.AddPolicies();
 builder.Services.AddHealthChecks().AddDbContextCheck<NorthgateDbContext>(tags: ["ready"]);
 
 var app = builder.Build();
@@ -52,6 +56,7 @@ app.UseStatusCodePages(context => context.HttpContext.Response.StatusCode switch
 });
 app.MapReference();
 app.MapQuotes();
+app.MapPolicies();
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 

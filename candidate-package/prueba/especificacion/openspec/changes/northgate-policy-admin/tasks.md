@@ -39,9 +39,9 @@ How to read this list:
 
 ## 6. Issue and premium ledger — owners: test-writer → backend-dev · Track A
 
-- [ ] 6.1 test-writer: tests for all `policy-issuance` scenarios, `api-errors` "Business-rule error shape" and "Unknown quote on issue", and the `premium-ledger` scenarios on record content and append-only (including direct SQL UPDATE, DELETE, and TRUNCATE against the triggers, and "Missing header" on issue); verify they fail
-- [ ] 6.2 backend-dev: `Policies` (with `BusinessNameSearch`), `PolicyVersions`, `PremiumMovements` tables, unique index on `Policies.QuoteId`, concurrency tokens, policy-number allocation as in design.md D6, append-only PL/pgSQL triggers (SQL in design.md D5) in a migration with a matching `Down`; verify the trigger tests pass
-- [ ] 6.3 backend-dev: `POST /api/policies` with status-based error mapping and one-transaction write; verify all 6.1 tests pass, including "Concurrent issue"
+- [x] 6.1 test-writer: tests for all `policy-issuance` scenarios, `api-errors` "Business-rule error shape" and "Unknown quote on issue", and the `premium-ledger` scenarios on record content and append-only (including direct SQL UPDATE, DELETE, and TRUNCATE against the triggers, and "Missing header" on issue); verify they fail
+- [x] 6.2 backend-dev: `Policies` (with `BusinessNameSearch`), `PolicyVersions`, `PremiumMovements` tables, unique index on `Policies.QuoteId`, concurrency tokens, policy-number allocation as in design.md D6, append-only PL/pgSQL triggers (SQL in design.md D5) in a migration with a matching `Down`; verify the trigger tests pass
+- [x] 6.3 backend-dev: `POST /api/policies` with status-based error mapping and one-transaction write; verify all 6.1 tests pass, including "Concurrent issue"
 
 ## 7. Endorsement and cancellation — owners: test-writer → backend-dev · Track A
 

@@ -1,0 +1,37 @@
+using Northgate.Domain.Policies;
+
+namespace Northgate.Api.Policies;
+
+/// <summary>Body of POST /api/policies. The number is nullable so that the validator reports REQUIRED (design D3).</summary>
+public sealed record IssuePolicyRequest(string? QuoteNumber);
+
+public sealed record PolicyVersionResponse(int VersionNumber, DateOnly EffectiveDate, decimal InsuredValue, decimal AnnualPremium,
+    DateTime RecordedAt, string RecordedBy)
+{
+    public static PolicyVersionResponse From(PolicyVersion v) =>
+        new(v.VersionNumber, v.EffectiveDate, v.InsuredValue, v.AnnualPremium, v.RecordedAt, v.RecordedBy);
+}
+
+public sealed record PremiumMovementResponse(int MovementId, MovementType Type, int VersionNumber, DateOnly EffectiveDate, decimal Amount,
+    DateTime RecordedAt, string RecordedBy, string Reason)
+{
+    public static PremiumMovementResponse From(PremiumMovement m) =>
+        new(m.Id, m.Type, m.VersionNumber, m.EffectiveDate, m.Amount, m.RecordedAt, m.RecordedBy, m.Reason);
+}
+
+public sealed record PolicyDetailResponse(
+    string PolicyNumber, string BusinessName, string BusinessType, PolicyStatus Status, DateOnly TermStart, DateOnly TermEnd,
+    decimal CurrentInsuredValue, decimal PremiumInForce, string QuoteNumber, int TermDays, decimal NetPremiumCharged,
+    DateOnly? CancellationEffectiveDate, DateTime IssuedAt, string IssuedBy,
+    IReadOnlyList<PolicyVersionResponse> Versions, IReadOnlyList<PremiumMovementResponse> Movements)
+{
+    public static PolicyDetailResponse From(Policy p, DateOnly today)
+    {
+        var latest = p.Versions.MaxBy(v => v.VersionNumber)!;
+        return new(p.PolicyNumber, p.BusinessName, p.BusinessType.ToString(), p.StatusOn(today), p.Term.Start, p.Term.End,
+            latest.InsuredValue, latest.AnnualPremium, p.QuoteNumber, p.Term.Days, p.Movements.Sum(m => m.Amount),
+            p.CancellationEffectiveDate, p.IssuedAt, p.IssuedBy,
+            p.Versions.OrderBy(v => v.VersionNumber).Select(PolicyVersionResponse.From).ToList(),
+            p.Movements.OrderBy(m => m.Id).Select(PremiumMovementResponse.From).ToList());
+    }
+}

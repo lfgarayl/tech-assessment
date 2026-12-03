@@ -1,3 +1,4 @@
+using Northgate.Domain.Policies;
 using Northgate.Domain.Rating;
 
 namespace Northgate.Domain.Quotes;
@@ -31,8 +32,12 @@ public sealed class Quote
     /// <summary>Concurrency token: incremented by every change (design D6).</summary>
     public int Version { get; private set; }
 
-    /// <summary>Set once a policy is issued from this quote; Issued is derived from the policy, not stored on the quote.</summary>
-    public string? PolicyNumber { get; private set; }
+    /// <summary>The policy issued from this quote (loaded by EF, or linked when issuing). Issued is derived from it, never stored on the quote.</summary>
+    public Policy? Policy { get; private set; }
+
+    private string? _issuedPolicyNumber;
+
+    public string? PolicyNumber => Policy?.PolicyNumber ?? _issuedPolicyNumber;
 
     public static Quote Create(string quoteNumber, string businessName, BusinessType businessType, decimal insuredValue,
         DateOnly startDate, DateOnly today, DateTime createdAt, string agent, QuoteReviewOptions options)
@@ -72,15 +77,20 @@ public sealed class Quote
 
     public void MarkIssued(string policyNumber)
     {
-        PolicyNumber = policyNumber;
+        _issuedPolicyNumber = policyNumber;
         Version++;
     }
+
+    internal void LinkPolicy(Policy policy) => Policy = policy;
+
+    internal BusinessRuleException ExpiredError() =>
+        new("QUOTE_EXPIRED", $"Quote {QuoteNumber} expired on {ValidUntil:yyyy-MM-dd}. Create a new quote.");
 
     private void Decide(ReviewOutcome outcome, string agent, string reason, DateOnly today, DateTime decidedAt)
     {
         var status = StatusOn(today);
         if (status == QuoteStatus.Expired)
-            throw new BusinessRuleException("QUOTE_EXPIRED", $"Quote {QuoteNumber} expired on {ValidUntil:yyyy-MM-dd}. Create a new quote.");
+            throw ExpiredError();
         if (status != QuoteStatus.PendingReview)
             throw new BusinessRuleException("QUOTE_NOT_PENDING_REVIEW", $"Quote {QuoteNumber} is not pending review.");
         if (string.Equals(agent.Trim(), CreatedBy.Trim(), StringComparison.OrdinalIgnoreCase))
