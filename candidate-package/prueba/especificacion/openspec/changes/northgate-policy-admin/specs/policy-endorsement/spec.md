@@ -14,7 +14,7 @@ Source: R03. An agent SHALL change the insured value of an Active policy with an
 #### Scenario: Increase
 - **GIVEN** today is 2027-06-01
 - **WHEN** agent "ana" endorses the insured value to 300,000.00 effective 2027-06-15 with reason "New stock"
-- **THEN** the response is 201; version 2 is effective 2027-06-15 with insured value 300,000.00 and annual premium 630.00
+- **THEN** the response is 200; version 2 is effective 2027-06-15 with insured value 300,000.00 and annual premium 630.00
 - **AND** an Endorsement movement is recorded: effective 2027-06-15, amount +105.29, by "ana", reason "New stock"
 
 #### Scenario: Decrease gives a return premium

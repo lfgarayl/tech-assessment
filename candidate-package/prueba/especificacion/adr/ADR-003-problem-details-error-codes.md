@@ -6,62 +6,41 @@
 
 ## Context
 
-- NFR2 requires every validation and business-rule failure to have one consistent, machine-readable shape, and the frontend must turn it into a message the agent understands, next to the field when it is a field error.
-- The frontend and backend are built in parallel against a frozen contract, so error identifiers must be part of that contract, not free text.
-- Messages change; identifiers must not. The frontend maps by identifier and falls back to the server's `detail` for codes it does not know.
-- Two binding pitfalls in ASP.NET Core would otherwise lose field errors:
-  - An unknown enum value (for example business type "Warehouse") fails deserialization of the whole body, so the field never reaches validation.
-  - An unparseable date fails in the JSON deserializer, not in validation.
-- Unexpected failures must not leak internals (stack traces, exception messages).
+- NFR2 requires every validation and business-rule failure to have one consistent, machine-readable shape, and the frontend must turn it into a message the agent understands, next to the field for field errors.
+- Frontend and backend are built in parallel against a frozen contract, so error identifiers must be part of that contract, not free text. Messages change; identifiers must not.
+- ASP.NET Core produces some errors itself (binding failures, unknown routes, wrong methods), by default with empty or framework-specific bodies. They must not escape the format.
+- Unexpected failures must not leak internals.
 
 ## Decision
 
-**One error format.** Every error is `application/problem+json` (RFC 9457) with `type`, `title`, `status`, `detail`, `code`, and `traceId`, all always present. `code` is stable upper snake case. Validation errors add `errors`: a map from the JSON field name (or the header name, `X-Agent-Name`) to a list of `{ code, message }`.
+- **One format for every error:** RFC 9457 Problem Details (`application/problem+json`) extended with a stable upper-snake-case `code` and a `traceId`; validation errors add `errors`, a map from JSON field (or header) name to `{ code, message }` entries.
+- **Status by kind of error** (A24): 400 invalid input, 404 unknown resource, 405 wrong method, 409 concurrency conflict, 422 business rule, 500 unexpected. The code catalogue is closed and lives in the spec and the contract; adding a code is a spec change.
+- **One writer, one exception handler.** A single Problem Details writer produces every error response. Field validation uses FluentValidation with a declared code per rule. Domain rule violations throw one `BusinessRuleException(code, detail)`, mapped centrally by a global `IExceptionHandler`. Framework-generated errors are routed through the same writer. Binding is arranged so that bad values become field errors rather than whole-request failures.
+- **500s say nothing internal**: a generic `detail` and the `traceId`, which leads to the server log (ADR-006).
+- The frontend parses one `ApiError` shape, copies field errors onto form controls, and maps `code` to a message, falling back to `detail`.
 
-**Status codes by kind (A24):**
-
-| Status | Codes |
-|---|---|
-| 400 | VALIDATION_FAILED, AGENT_REQUIRED |
-| 404 | NOT_FOUND |
-| 409 | CONFLICT |
-| 422 | Business rules: QUOTE_EXPIRED, QUOTE_ALREADY_ISSUED, QUOTE_REVIEW_REQUIRED, QUOTE_START_DATE_PASSED, QUOTE_NOT_PENDING_REVIEW, SELF_APPROVAL_NOT_ALLOWED, POLICY_NOT_ACTIVE, EFFECTIVE_DATE_OUT_OF_RANGE, EFFECTIVE_DATE_OUT_OF_SEQUENCE, NO_CHANGE |
-| 500 | INTERNAL_ERROR |
-
-Field error codes: REQUIRED, OUT_OF_RANGE, TOO_SHORT, TOO_LONG, INVALID_VALUE, INVALID_FORMAT. The catalogue is closed: adding a code is a spec and contract change.
-
-**How the backend produces them:**
-- **Validation** with FluentValidation. Each rule declares its field error code; failures become 400 VALIDATION_FAILED with `errors` keyed by JSON field name.
-- **Binding does not swallow field errors.** `businessType` and `status` are bound as strings and checked by the validator (INVALID_VALUE). A `JsonException` that carries a property path (for example `$.startDate`) becomes INVALID_FORMAT on that field. A body that is not JSON at all becomes VALIDATION_FAILED without `errors`.
-- **Path numbers** that do not match the number pattern are treated as unknown: 404 NOT_FOUND.
-- **Business rules** throw a single `BusinessRuleException(code, detail)` from the domain. **One global `IExceptionHandler`** maps it to 422, `NotFoundException` to 404, `DbUpdateConcurrencyException` and unique-index violations (PostgreSQL error code `23505`, ADR-002) to 409, and anything else to 500 INTERNAL_ERROR with a generic `detail`.
-- **`traceId`** comes from the current `Activity`.
-- **`X-Agent-Name`** is checked by an endpoint filter on write endpoints (400 AGENT_REQUIRED; too long → VALIDATION_FAILED with `errors["X-Agent-Name"]` TOO_LONG).
-
-**How the frontend uses them:** parse into an `ApiError`, copy field errors onto the matching form controls, show business errors in a notice with a message mapped from `code` (fallback to `detail`), and show a generic retry message with `traceId` for 500 and network failures.
+The mapping rules, binding arrangements, and order of checks are in design.md D3.
 
 ## Consequences
 
 **Positive**
-- One shape for every error, described once in the contract; the frontend has one parser and one mapping table.
-- Codes are a stable API surface ("Codes are stable" scenario): wording can change without breaking clients.
-- Exception-to-status mapping lives in one place, so endpoints stay short and cannot drift.
-- 500s are safe by construction; `traceId` links the user's report to the server log.
+- One shape described once in the contract; one parser and one message table in the frontend.
+- Codes are a stable API surface: wording can change without breaking clients.
+- Status mapping lives in one place, so endpoints stay short and cannot drift.
 
 **Negative / accepted trade-offs**
-- Business rules use **exceptions for control flow**. Mitigation: only one exception type for rules, thrown only from the domain and mapped only in the handler.
-- Binding enums as strings means each endpoint converts and validates them explicitly.
-- `JsonException` path parsing depends on System.Text.Json's error format; covered by the "Unparseable date" and "Malformed JSON" tests.
-- The code catalogue must be kept in step in three places: spec, contract, and frontend message map. The "Error code catalogue" requirement and the frontend tests are the guard.
+- Business rules use exceptions for control flow. Mitigated: one exception type, thrown only by the domain, mapped only in the handler.
+- Some framework defaults must be overridden (binding enums and query numbers as strings, throwing on bad requests in every environment); tests cover each one.
+- The catalogue is kept in step in three places: spec, contract, and the frontend message map. The catalogue requirement and frontend tests are the guard.
 
 ## Alternatives considered
 
-1. **Result type instead of exceptions** (`Result<T, Error>` returned from domain operations) — explicit, no hidden control flow. Rejected for the time box: more code in every endpoint to unwrap and map, for the same observable behavior. Revisit if the domain grows.
-2. **ASP.NET Core default `ValidationProblemDetails` only** — free, but its `errors` holds only message strings, with no per-field code, and business rules would have no `code` at all. The frontend would have to match on text. Rejected.
-3. **A custom error envelope** (`{ success, errorCode, message }`) — easy to read, but non-standard; RFC 9457 is supported natively by ASP.NET Core and understood by tooling. Rejected.
-4. **400 for every client error, including business rules** — simpler, but the frontend could not tell "fix the form" from "this action is not allowed now". 422 for business rules (A24) keeps them distinct. Rejected.
+1. **Result type instead of exceptions** — explicit control flow, but more code in every endpoint for the same observable behavior. Rejected for the time box; revisit if the domain grows.
+2. **ASP.NET Core default `ValidationProblemDetails` only** — free, but field errors are message strings with no code, and business rules have no `code` at all, so the frontend would match on text. Rejected.
+3. **A custom error envelope** (`{ success, errorCode, message }`) — simple, but non-standard; RFC 9457 is native to ASP.NET Core and understood by tooling. Rejected.
+4. **400 for every client error, including business rules** — the frontend could not tell "fix the form" from "not allowed now". Rejected in favor of 422 (A24).
 
 ## What would change this decision
 
-- Many clients beyond the Angular SPA → publish the code catalogue as a versioned document and make `type` resolvable URIs per code.
-- Localization → keep codes, move messages entirely to the clients.
+- More clients than the Angular SPA → publish the code catalogue as a versioned document with resolvable `type` URIs per code.
+- Localization → keep codes; move messages entirely to the clients.

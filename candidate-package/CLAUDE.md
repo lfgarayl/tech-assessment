@@ -35,6 +35,7 @@ A technical assessment. Two parts with **different AI rules**:
 - **Time:** inject `TimeProvider`; never call `DateTime.Now`/`DateTime.UtcNow`/`DateOnly.FromDateTime(DateTime.Now)` in logic.
 - **Errors (NFR2):** every validation and business-rule failure is returned as ProblemDetails (RFC 9457) with a stable machine-readable `code`; the frontend maps it to a user-facing message.
 - **Traceability (NFR1):** premium movements are append-only — no update or delete paths.
+- **Logging (ADR-006):** request and error logging live in middleware and the global exception handler, not in endpoints. Use `ILogger<T>` only (never `Console.WriteLine`); never log request or response bodies, query strings, or headers other than `X-Agent-Name`; never enable EF Core sensitive-data logging.
 - **Acting agent:** `X-Agent-Name` request header (no authentication, single role).
 - **Frontend:** Angular 21 (chosen over 22 because it accepts any Node >= 24.0, which is friendlier to reviewers' machines), standalone components, signals, reactive forms; HTTP client typed from the OpenAPI contract.
 - **Tests:** backend xUnit; scenario names from the spec appear in test names so coverage can be traced.
@@ -43,7 +44,7 @@ A technical assessment. Two parts with **different AI rules**:
 
 | Agent | Model | Use for |
 |---|---|---|
-| `spec-reviewer` | opus | Independent review of spec or code against the spec. Read-only. |
+| `spec-reviewer` | opus | Independent review of the spec, of the design and ADRs (incl. ADR format and length), or of code against the spec. Read-only. |
 | `test-writer` | sonnet | Writing tests from spec scenarios before implementation. |
 | `backend-dev` | sonnet | Implementing backend tasks to make tests pass. |
 | `frontend-dev` | sonnet | Implementing Angular tasks against the frozen contract. |

@@ -27,7 +27,7 @@ R01, R02, R03, R04, R05, R06, R07, NFR1, NFR2, as specified in `specs/`.
 - Renewals, reinstatement of cancelled policies, and endorsements of anything other than insured value.
 - Editing or deleting quotes; re-evaluating the review rule on endorsements.
 - Multi-currency, localization (UI in English, amounts in euros).
-- Production concerns: deployment, monitoring, high availability (see ADR-001 for the scaling path).
+- Production concerns: deployment, monitoring backends (metrics, tracing, dashboards, log storage), high availability (see ADR-001 for the scaling path). Structured request and error logs are in scope (A25).
 
 ## Assumptions
 
@@ -70,6 +70,7 @@ Each assumption resolves an ambiguity in `ENUNCIADO.md`. They were agreed before
 
 **Errors**
 - **A24** Errors use RFC 9457 Problem Details with a stable `code`: 400 for malformed or invalid input, 404 for unknown resources, 409 for concurrency conflicts, 422 for business-rule violations.
+- **A25** The `traceId` shown to the agent must lead to the server log entries for that request. The API writes structured logs: one entry per request (method, route, status, duration, agent, error code) and one entry per unexpected error with the exception, all carrying the `traceId`. Request bodies are never logged. Rejected attempts appear in logs, not in the database. (Added during the group 1 review.)
 
 ## Capabilities
 

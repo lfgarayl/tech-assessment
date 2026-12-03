@@ -14,7 +14,7 @@ Source: R04. An agent SHALL cancel an Active policy with an effective date and a
 #### Scenario: Mid-term cancellation
 - **GIVEN** today is 2027-06-01
 - **WHEN** agent "ana" cancels the policy effective 2027-06-15 with reason "Business closed"
-- **THEN** the response is 201; the policy status is Cancelled with cancellation effective date 2027-06-15
+- **THEN** the response is 200; the policy status is Cancelled with cancellation effective date 2027-06-15
 - **AND** a Cancellation movement is recorded: effective 2027-06-15, amount −210.58, by "ana", reason "Business closed"
 
 #### Scenario: Cancellation after an endorsement uses the premium in force

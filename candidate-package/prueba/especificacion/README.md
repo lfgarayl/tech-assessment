@@ -5,7 +5,7 @@ Written before the implementation, using [OpenSpec](https://github.com/Fission-A
 | Statement asks for | Where |
 |---|---|
 | Scope (in / out) | [proposal.md](openspec/changes/northgate-policy-admin/proposal.md) — *What Changes*, *In scope*, *Out of scope* |
-| Assumptions | [proposal.md](openspec/changes/northgate-policy-admin/proposal.md) — *Assumptions* A01–A24 |
+| Assumptions | [proposal.md](openspec/changes/northgate-policy-admin/proposal.md) — *Assumptions* A01–A25 |
 | Requirements with measurable acceptance criteria | [specs/](openspec/changes/northgate-policy-admin/specs/) — one folder per capability; each requirement names its source (R01–R07, NFR1, NFR2) and has WHEN/THEN scenarios with exact values |
 | Frontend–backend contract | [contract/openapi.yaml](contract/openapi.yaml), summarized in [design.md](openspec/changes/northgate-policy-admin/design.md) D9 |
 | Design and architecture | [design.md](openspec/changes/northgate-policy-admin/design.md) and the ADRs in [adr/](adr/) |

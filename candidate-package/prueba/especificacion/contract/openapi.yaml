@@ -4,14 +4,15 @@ info:
   version: 1.0.0
   description: |
     Contract between the Angular SPA and the .NET Web API. Behavior is specified in
-    `../openspec/` (requirement ids R01–R07, NFR1, NFR2 and assumptions A01–A24).
+    `../openspec/` (requirement ids R01–R07, NFR1, NFR2 and assumptions A01–A25).
 
     Conventions:
     - Dates are ISO-8601 calendar dates (`YYYY-MM-DD`); "today" is the Europe/Madrid date.
     - Timestamps are ISO-8601 UTC (`2027-06-01T09:30:00Z`), set by the server.
     - Money is a JSON number in euros with at most 2 decimals; the server calculates every amount.
     - Write requests require the `X-Agent-Name` header; reads do not.
-    - Every error is `application/problem+json` (see `ProblemDetails`).
+    - Every error is `application/problem+json` (see `ProblemDetails`); each operation documents a `default` error response.
+    - A POST that creates a resource returns 201 with `Location`; a POST that records a change on an existing policy returns 200.
 
 servers:
   - url: http://localhost:5080
@@ -35,6 +36,7 @@ paths:
       operationId: getReferenceData
       summary: Business types, rating constants, and the current quote review rule
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: Reference data
           content:
@@ -54,6 +56,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CreateQuoteRequest' }
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '201':
           description: Quote created
           headers:
@@ -73,6 +76,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: A page of quotes
           content:
@@ -88,6 +92,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/QuoteNumber'
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: The quote with its current status
           content:
@@ -109,6 +114,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: Quote approved; status Open
           content:
@@ -135,6 +141,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: Quote rejected; status Rejected
           content:
@@ -160,6 +167,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/IssuePolicyRequest' }
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '201':
           description: Policy issued
           headers:
@@ -188,6 +196,7 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: A page of policies, newest issued first
           content:
@@ -203,6 +212,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/PolicyNumber'
       responses:
+        default: { $ref: '#/components/responses/Default' }
         '200':
           description: The policy
           content:
@@ -224,7 +234,8 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/EndorsementRequest' }
       responses:
-        '201':
+        default: { $ref: '#/components/responses/Default' }
+        '200':
           description: Endorsement recorded; returns the updated policy
           content:
             application/json:
@@ -250,7 +261,8 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/CancellationRequest' }
       responses:
-        '201':
+        default: { $ref: '#/components/responses/Default' }
+        '200':
           description: Cancellation recorded; returns the updated policy
           content:
             application/json:
@@ -290,6 +302,11 @@ components:
       schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
 
   responses:
+    Default:
+      description: Any other error, including 500 INTERNAL_ERROR and 405 METHOD_NOT_ALLOWED
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
     BadRequest:
       description: VALIDATION_FAILED (with field errors) or AGENT_REQUIRED
       content:
@@ -301,7 +318,7 @@ components:
             status: 400
             detail: Check the highlighted fields.
             code: VALIDATION_FAILED
-            traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+            traceId: 4bf92f3577b34da6a3ce929d0e0e4736
             errors:
               insuredValue:
                 - code: OUT_OF_RANGE
@@ -327,7 +344,7 @@ components:
             status: 422
             detail: Quote Q-2026-000001 expired on 2026-12-31. Create a new quote.
             code: QUOTE_EXPIRED
-            traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+            traceId: 4bf92f3577b34da6a3ce929d0e0e4736
 
   schemas:
     BusinessType:
@@ -585,6 +602,7 @@ components:
             - VALIDATION_FAILED
             - AGENT_REQUIRED
             - NOT_FOUND
+            - METHOD_NOT_ALLOWED
             - CONFLICT
             - INTERNAL_ERROR
             - QUOTE_EXPIRED
@@ -597,7 +615,10 @@ components:
             - EFFECTIVE_DATE_OUT_OF_RANGE
             - EFFECTIVE_DATE_OUT_OF_SEQUENCE
             - NO_CHANGE
-        traceId: { type: string }
+        traceId:
+          type: string
+          description: W3C trace id (32 hex characters) of the request; the same id appears on the server log entries for it.
+          examples: [4bf92f3577b34da6a3ce929d0e0e4736]
         errors:
           type: object
           description: Present for VALIDATION_FAILED. Keys are request field names as sent in JSON.

@@ -34,7 +34,7 @@ Source: NFR1. Every premium movement SHALL record its type, its policy and the p
 - **THEN** the field is ignored and the movement's recording time is the server time
 
 ### Requirement: Movements are append-only
-Source: NFR1. The API SHALL offer no operation that updates or deletes a premium movement, and the database SHALL reject any update or delete of a stored movement. Corrections are made only by recording new movements.
+Source: NFR1. The API SHALL offer no operation that updates or deletes a premium movement, and the database SHALL reject any update, delete, or truncate of stored movements. Corrections are made only by recording new movements.
 
 #### Scenario: No update or delete endpoint
 - **WHEN** a PUT, PATCH, or DELETE request is sent to a policy's movements
@@ -47,6 +47,10 @@ Source: NFR1. The API SHALL offer no operation that updates or deletes a premium
 #### Scenario: Database rejects a delete
 - **WHEN** a DELETE statement on a stored movement is executed directly against the database
 - **THEN** the database raises an error and the movement still exists
+
+#### Scenario: Database rejects a truncate
+- **WHEN** a TRUNCATE statement on the movements table is executed directly against the database
+- **THEN** the database raises an error and every movement still exists
 
 ### Requirement: Atomic recording
 Source: NFR1, R02. A change and its premium movement SHALL be stored together or not at all: issue (policy, version 1, Issue movement, quote marked Issued), endorsement (version, movement), cancellation (status, movement).

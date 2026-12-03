@@ -19,6 +19,11 @@ Source: R01. An agent SHALL create a quote from a business name, a business type
 - **WHEN** another quote is created in 2026
 - **THEN** its number is Q-2026-000002
 
+#### Scenario: Concurrent creations get distinct numbers
+- **GIVEN** quote Q-2026-000001 exists
+- **WHEN** two quotes are created at the same time in 2026
+- **THEN** both are created, one with Q-2026-000002 and the other with Q-2026-000003
+
 #### Scenario: Numbering restarts with the creation year
 - **GIVEN** quotes up to Q-2026-000045 exist and today is 2027-01-01
 - **WHEN** a quote is created with start date 2027-01-10
