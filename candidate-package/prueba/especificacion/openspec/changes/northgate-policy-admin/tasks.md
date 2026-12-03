@@ -71,9 +71,9 @@ How to read this list:
 
 ## 11. Frontend policies — owner: frontend-dev · Track B
 
-- [ ] 11.1 Policy search page: query box, status filter, paginated table; tests first: changing filters calls the service with the right parameters; verify tests pass
-- [ ] 11.2 Policy detail: summary (status, term, insured value, premium in force, net premium charged), versions table, movements table (type, effective date, signed amount, agent, time, reason); tests first: renders a policy with two versions and three movements; verify tests pass
-- [ ] 11.3 Endorsement and cancellation forms on the detail page (hidden when not Active), refreshing the detail on success, showing API errors, reloading on 409; tests first for success refresh and a POLICY_NOT_ACTIVE notice; verify tests pass
+- [x] 11.1 Policy search page: query box, status filter, paginated table; tests first: changing filters calls the service with the right parameters; verify tests pass
+- [x] 11.2 Policy detail: summary (status, term, insured value, premium in force, net premium charged), versions table, movements table (type, effective date, signed amount, agent, time, reason); tests first: renders a policy with two versions and three movements; verify tests pass
+- [x] 11.3 Endorsement and cancellation forms on the detail page (hidden when not Active), refreshing the detail on success, showing API errors, reloading on 409; tests first for success refresh and a POLICY_NOT_ACTIVE notice; verify tests pass
 
 ## 12. Integration and independent review — owners: checker (Haiku), spec-reviewer (Opus), main session
 
