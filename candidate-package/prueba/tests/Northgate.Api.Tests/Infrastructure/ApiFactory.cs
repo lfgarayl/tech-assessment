@@ -1,3 +1,4 @@
+using FluentValidation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,20 +30,7 @@ public sealed class ApiFactory(string connectionString) : WebApplicationFactory<
             services.AddSingleton<TimeProvider>(Time);
             services.AddLogging(logging => logging.AddFakeLogging());
             services.AddSingleton<IStartupFilter, TestEndpointsStartupFilter>();
+            services.AddScoped<IValidator<TestQuoteRequest>, TestQuoteRequestValidator>();
         });
     }
-}
-
-/// <summary>Maps test-only endpoints after the application pipeline, so they run inside its exception handler.</summary>
-public sealed class TestEndpointsStartupFilter : IStartupFilter
-{
-    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
-    {
-        next(app);
-        app.UseRouting();
-        app.UseEndpoints(endpoints =>
-        {
-            endpoints.MapGet("/test-only/throw", () => { throw new InvalidOperationException("Test-only failure."); });
-        });
-    };
 }

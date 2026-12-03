@@ -2,7 +2,9 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.EntityFrameworkCore;
+using Northgate.Api.Common;
 using Northgate.Api.Infrastructure;
+using Northgate.Api.Reference;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +25,8 @@ builder.Services.AddDbContext<NorthgateDbContext>((sp, options) =>
 builder.Services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = true);
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+builder.Services.AddReference();
 builder.Services.AddHealthChecks().AddDbContextCheck<NorthgateDbContext>(tags: ["ready"]);
 
 var app = builder.Build();
@@ -34,12 +38,18 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<NorthgateDbContext>().Database.Migrate();
 }
 
-// Pipeline order (D13):
-// 1. RequestLoggingMiddleware (task group 3)
-// 2. exception handler (framework default for now; custom IExceptionHandler in task group 3)
+// Pipeline order (D13): request logging, exception handler, status code pages, routing and endpoints.
+// The framework answers a wrong content type with an empty 415; the spec maps it to 400 VALIDATION_FAILED.
+app.UseMiddleware<RequestLoggingMiddleware>();
 app.UseExceptionHandler();
-// 3. UseStatusCodePages (task group 3)
-// 4. routing and endpoints (agent and validation filters in task group 3)
+app.UseStatusCodePages(context => context.HttpContext.Response.StatusCode switch
+{
+    StatusCodes.Status404NotFound => ProblemDetailsWriter.WriteAsync(context.HttpContext, 404, "NOT_FOUND", "Not found", "The requested resource was not found."),
+    StatusCodes.Status405MethodNotAllowed => ProblemDetailsWriter.WriteAsync(context.HttpContext, 405, "METHOD_NOT_ALLOWED", "Method not allowed", "The HTTP method is not allowed for this resource."),
+    StatusCodes.Status415UnsupportedMediaType => ProblemDetailsWriter.WriteValidationAsync(context.HttpContext, null, "The request content type must be application/json."),
+    _ => Task.CompletedTask,
+});
+app.MapReference();
 app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new() { Predicate = r => r.Tags.Contains("ready") });
 
