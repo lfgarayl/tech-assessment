@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../../tests/Northgate.Api.Tests/Northgate.Api.Tests.csproj" />
+  <Project Path="../../tests/Northgate.Domain.Tests/Northgate.Domain.Tests.csproj" />
+  <Project Path="Northgate.Api/Northgate.Api.csproj" />
+  <Project Path="Northgate.Domain/Northgate.Domain.csproj" />
+</Solution>

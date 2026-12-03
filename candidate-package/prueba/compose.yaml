@@ -1,0 +1,42 @@
+name: northgate
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: northgate
+      POSTGRES_USER: northgate
+      POSTGRES_PASSWORD: northgate-dev-only-password # development only
+    ports:
+      - "${NORTHGATE_DB_PORT:-5432}:5432"
+    volumes:
+      - northgate-db:/var/lib/postgresql
+    healthcheck:
+      # -h 127.0.0.1 avoids the Unix socket, which also answers while the image's temporary init server runs.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U northgate -d northgate"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: ./src/backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_HTTP_PORTS: "5080"
+      ConnectionStrings__Northgate: Host=db;Port=5432;Database=northgate;Username=northgate;Password=northgate-dev-only-password
+      Seed__Enabled: "true"
+    ports:
+      - "5080:5080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5080/health/ready"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  northgate-db:
