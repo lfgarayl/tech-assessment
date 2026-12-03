@@ -8,7 +8,8 @@ services:
       POSTGRES_USER: northgate
       POSTGRES_PASSWORD: northgate-dev-only-password # development only
     ports:
-      - "${NORTHGATE_DB_PORT:-5432}:5432"
+      # Host port 5433, not 5432: a locally installed PostgreSQL often holds 5432.
+      - "${NORTHGATE_DB_PORT:-5433}:5432"
     volumes:
       - northgate-db:/var/lib/postgresql
     healthcheck:

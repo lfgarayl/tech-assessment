@@ -38,6 +38,7 @@ A technical assessment. Two parts with **different AI rules**:
 - **Logging (ADR-006):** request and error logging live in middleware and the global exception handler, not in endpoints. Use `ILogger<T>` only (never `Console.WriteLine`); never log request or response bodies, query strings, or headers other than `X-Agent-Name`; never enable EF Core sensitive-data logging.
 - **Acting agent:** `X-Agent-Name` request header (no authentication, single role).
 - **Frontend:** Angular 21 (chosen over 22 because it accepts any Node >= 24.0, which is friendlier to reviewers' machines), standalone components, signals, reactive forms; HTTP client typed from the OpenAPI contract.
+- **Packages:** pin Microsoft.* / EF Core / Npgsql packages to **10.x** (`dotnet add package <name> --version 10.*`). Their latest versions (11.x) target net11.0 only and fail restore with NU1202.
 - **Tests:** backend xUnit; scenario names from the spec appear in test names so coverage can be traced.
 
 ## Subagents (`.claude/agents/`)
