@@ -36,7 +36,7 @@ A technical assessment. Two parts with **different AI rules**:
 - **Errors (NFR2):** every validation and business-rule failure is returned as ProblemDetails (RFC 9457) with a stable machine-readable `code`; the frontend maps it to a user-facing message.
 - **Traceability (NFR1):** premium movements are append-only — no update or delete paths.
 - **Acting agent:** `X-Agent-Name` request header (no authentication, single role).
-- **Frontend:** Angular (version decided in Phase 4), standalone components, signals, reactive forms; HTTP client typed from the OpenAPI contract.
+- **Frontend:** Angular 21 (chosen over 22 because it accepts any Node >= 24.0, which is friendlier to reviewers' machines), standalone components, signals, reactive forms; HTTP client typed from the OpenAPI contract.
 - **Tests:** backend xUnit; scenario names from the spec appear in test names so coverage can be traced.
 
 ## Subagents (`.claude/agents/`)
