@@ -2,7 +2,7 @@ schema: spec-driven
 
 # Constraints an agent cannot infer from the code. Source of the business rules: ../../ENUNCIADO.md (read-only).
 context: |
-  Northgate Cover: web solution for insurance agents. Angular SPA + .NET 10 Web API, SQLite via EF Core.
+  Northgate Cover: web solution for insurance agents. Angular SPA + .NET 10 Web API, PostgreSQL via EF Core (Npgsql). Runs with Docker Compose; integration tests use Testcontainers.
   Time-boxed technical exercise (~4 hours): prefer the smallest design that satisfies the requirement; record cuts explicitly.
   Single agent role, no authentication. The acting agent is identified by the X-Agent-Name request header.
   Money: C# decimal, euros, 2 decimals. "Today" always comes from an injectable TimeProvider, never DateTime.Now.

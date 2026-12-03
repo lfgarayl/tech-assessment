@@ -1,6 +1,6 @@
 ---
 name: backend-dev
-description: Implements backend (.NET 10 Web API, EF Core + SQLite) tasks of the active OpenSpec change until their tests pass. Use one task group at a time.
+description: Implements backend (.NET 10 Web API, EF Core + PostgreSQL, Docker) tasks of the active OpenSpec change until their tests pass. Use one task group at a time.
 model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---

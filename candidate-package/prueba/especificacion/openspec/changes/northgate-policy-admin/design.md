@@ -2,7 +2,7 @@
 
 ## Context
 
-Greenfield: `prueba/src/backend/`, `prueba/src/frontend/`, and `prueba/tests/` are empty. Motivation and scope: see `proposal.md`. Behavior: see `specs/`. Toolchain available: .NET 10 SDK, Node 24, Angular 21 (chosen for the broadest Node support on reviewers' machines). A reviewer must be able to run backend and frontend together from a clean checkout with no extra infrastructure.
+Greenfield: `prueba/src/backend/`, `prueba/src/frontend/`, and `prueba/tests/` are empty. Motivation and scope: see `proposal.md`. Behavior: see `specs/`. Toolchain available: .NET 10 SDK, Node 24, Angular 21 (chosen for the broadest Node support on reviewers' machines). A reviewer must be able to run backend and frontend together from a clean checkout; Docker is the one accepted prerequisite (ADR-002).
 
 ## Goals / Non-Goals
 
@@ -29,19 +29,30 @@ prueba/tests/
   Northgate.Domain.Tests/  xUnit, pure unit tests of the domain
   Northgate.Api.Tests/     xUnit + WebApplicationFactory integration tests over HTTP
   frontend/                (frontend unit tests live next to the code, see D12)
+prueba/compose.yaml        db (PostgreSQL) + api + web, see D2
+prueba/src/backend/Dockerfile
+prueba/src/frontend/Dockerfile, nginx.conf
 ```
 Two backend projects, not four: the Domain project keeps business rules testable without infrastructure; a separate Application/Infrastructure split would add ceremony without value at this size. *Alternative:* full Clean Architecture layering — rejected in ADR-001.
 
 Mapping to the ADR-001 modules: `Northgate.Domain` has one folder per module (`Rating`, `Quotes`, `Policies`, `Movements`). The API's endpoint groups follow the URL resources: `Quotes` (Quotes module, including review), `Policies` (Policies, Movements, and the Search read side), and `Reference` (Rating constants and review options).
 
-### D2. Persistence — SQLite with EF Core (ADR-002)
-A file database (`northgate.db`) created by EF Core migrations at startup. It runs with no installation, supports transactions, unique indexes, and triggers (needed for D5 and A21). *Alternatives:* SQL Server LocalDB or a container (realistic but adds setup for the reviewer); EF InMemory provider (no constraints, transactions, or triggers — tests would give false confidence). Switching to SQL Server or PostgreSQL later is a provider change.
+### D2. Persistence and runtime — PostgreSQL with EF Core, Docker Compose (ADR-002)
+- PostgreSQL 18 through `Npgsql.EntityFrameworkCore.PostgreSQL`. Schema, indexes, concurrency tokens, and triggers (D5, A21) are created by EF Core migrations that the API applies at startup. Money columns are `numeric(12,2)`, business dates `date`, timestamps `timestamptz` (UTC).
+- `prueba/compose.yaml` runs three services:
+  - `db` — `postgres:18`, host port 5432 (override with `NORTHGATE_DB_PORT`), named volume at `/var/lib/postgresql`, healthcheck `pg_isready`.
+  - `api` — port 5080, image based on `mcr.microsoft.com/dotnet/aspnet:10.0`, starts when `db` is healthy, `ASPNETCORE_HTTP_PORTS=5080`, `ASPNETCORE_ENVIRONMENT=Development`, connection string from `ConnectionStrings__Northgate`.
+  - `web` — port 4200, nginx serving the built Angular app with a fallback to `index.html`, `/api/` forwarded to `http://api:5080`.
+- Run: `docker compose up --build` in `prueba/`. Reset: `docker compose down -v`. Development: `docker compose up db`, then `dotnet run` and `ng serve` on the host.
+- The database password is a development-only value in the compose file; no real credentials in the repository.
+
+*Alternatives:* SQLite (no setup, but one writer, decimal stored as text, ASCII-only case folding, triggers lost on table rebuilds); SQL Server container (heavier); LocalDB (Windows-only); EF InMemory (no constraints, transactions, or triggers); database-only containers (the reviewer would also need the .NET SDK and Node). See ADR-002.
 
 ### D3. Errors — RFC 9457 Problem Details with stable codes (ADR-003)
 - Request validation with FluentValidation; each rule declares the field error code from the table in `specs/api-errors` (REQUIRED, OUT_OF_RANGE, …). Failures become 400 VALIDATION_FAILED with `errors` keyed by JSON field name.
 - Binding must not swallow field errors: `businessType` and `status` are bound as strings and checked by the validator (INVALID_VALUE), because an unknown enum value would otherwise fail the whole body. A `JsonException` that carries a property path (for example an unparseable date at `$.startDate`) becomes a field error INVALID_FORMAT on that field; a body that is not JSON at all becomes VALIDATION_FAILED without `errors`.
 - Path numbers that do not match the number pattern are treated as unknown: 404 NOT_FOUND.
-- Domain rule violations throw a single `BusinessRuleException(code, detail)`; a global `IExceptionHandler` maps it to 422, `NotFoundException` to 404, `DbUpdateConcurrencyException` and unique-index violations to 409, anything else to 500 INTERNAL_ERROR without internals.
+- Domain rule violations throw a single `BusinessRuleException(code, detail)`; a global `IExceptionHandler` maps it to 422, `NotFoundException` to 404, `DbUpdateConcurrencyException` and unique-index violations (`PostgresException` with SQL state `23505`) to 409, anything else to 500 INTERNAL_ERROR without internals.
 - `traceId` comes from the current `Activity`.
 *Alternative:* a Result type instead of exceptions — cleaner control flow, but more code per endpoint for the time box. Exceptions are confined to the domain boundary and mapped in one place.
 
@@ -50,11 +61,11 @@ A file database (`northgate.db`) created by EF Core migrations at startup. It ru
 - "Today" comes from one `BusinessClock` service: `TimeProvider.GetUtcNow()` converted to the `Europe/Madrid` time zone, returned as `DateOnly` (A11). Timestamps (`recordedAt`) are UTC from the same `TimeProvider`.
 - Tests use `FakeTimeProvider` (Microsoft.Extensions.TimeProvider.Testing) to pin "today" to the scenario's date.
 - Term end: `start.AddYears(1).AddDays(-1)`, except a 29 February start, which ends on 28 February of the next year (A07). Term days = `end.DayNumber − start.DayNumber + 1`.
-- SQLite stores `decimal` as TEXT through EF Core; no money is summed or ordered in SQL. Net premium is summed in memory from a policy's movements (a handful of rows).
+- Money is stored as `numeric(12,2)`; values are already rounded or validated to 2 decimals before they are stored. Money is calculated in C# only: net premium is summed in memory from a policy's movements (a handful of rows).
 
 ### D5. Premium ledger is append-only (ADR-005)
 - `PremiumMovements` table: no update or delete paths in code; the entity exposes no setters after construction.
-- SQLite triggers `BEFORE UPDATE` and `BEFORE DELETE` on `PremiumMovements` that `RAISE(ABORT, 'premium movements are append-only')`, created in a migration.
+- PostgreSQL triggers on `PremiumMovements`, created in a migration: a row-level `BEFORE UPDATE OR DELETE` trigger and a statement-level `BEFORE TRUNCATE` trigger, both calling a PL/pgSQL function that raises `premium movements are append-only` (SQL in ADR-005).
 - Every write that produces a movement runs in one EF Core transaction (`SaveChanges` once per request).
 *Alternative:* event sourcing of the policy — fits NFR1 naturally but adds projections and rebuild logic; rejected for the time box, noted as a future option.
 
@@ -71,7 +82,7 @@ Statuses are derived, not stored: quote status from (policy exists, review outco
 
 Concurrency: an integer `Version` column on `Quotes` and `Policies` configured as an EF concurrency token. **Every** change increments it: a review decision or issue on the quote; an endorsement or cancellation on the policy, even though an endorsement otherwise only inserts `PolicyVersions` and `PremiumMovements` rows. A stale write raises `DbUpdateConcurrencyException` → 409. The unique index on `Policies.QuoteId` guarantees at most one policy per quote even if two requests pass the status check at once.
 
-Search: SQLite's `LIKE`/`NOCASE` folds only ASCII letters, so "CAFÉ" would not match "Café". `BusinessNameSearch` stores `ToUpperInvariant()` of the trimmed name when the policy is written; the query is upper-cased the same way and matched with `instr`/`LIKE` on that column. Accent-insensitive matching is out of scope.
+Search: `BusinessNameSearch` stores `ToUpperInvariant()` of the trimmed name when the policy is written. The query is upper-cased the same way and matched on that column with `string.Contains`, which Npgsql translates to `strpos`, so `%` and `_` in the query need no escaping. The policy-number prefix match uses `StartsWith`, which Npgsql translates to `LIKE` with escaping. Case folding is defined by .NET, not by the database collation, so "CAFÉ" matches "Café" in every environment. Accent-insensitive matching is out of scope.
 
 ### D7. Review rule configuration (R07)
 `appsettings.json`:
@@ -85,7 +96,7 @@ Search: SQLite's `LIKE`/`NOCASE` folds only ASCII letters, so "CAFÉ" would not 
 Bound with `IOptionsMonitor<QuoteReviewOptions>` and validated at startup. The rule is evaluated once when a quote is created and the resulting reason codes are stored on the quote, so later configuration changes never alter existing quotes. To change the rule: edit the values (or set environment variables such as `QuoteReview__GeneralThreshold=800000`), and restart or rely on configuration reload. `GET /api/reference` exposes the current values so the UI can explain the rule. Adding a new kind of condition (for example by postcode) is a code change: a new reason code and a new check in the domain's review policy.
 
 ### D8. API style
-Minimal APIs, one endpoint group per feature (`/api/quotes`, `/api/policies`, `/api/reference`), matching the vertical slices of ADR-001. The `X-Agent-Name` header is checked by an endpoint filter on write endpoints (400 AGENT_REQUIRED). Enums are serialized as strings. CORS allows `http://localhost:4200` for development; the Angular dev server also proxies `/api` to the API so the browser sees one origin.
+Minimal APIs, one endpoint group per feature (`/api/quotes`, `/api/policies`, `/api/reference`), matching the vertical slices of ADR-001. The `X-Agent-Name` header is checked by an endpoint filter on write endpoints (400 AGENT_REQUIRED). Enums are serialized as strings. CORS allows `http://localhost:4200` for development. The browser sees one origin in both setups: the Angular dev server proxies `/api` to the API, and in Docker Compose nginx in the `web` container forwards `/api/` to the `api` container.
 
 ### D9. Contract summary
 Full contract: `prueba/especificacion/contract/openapi.yaml`.
@@ -119,7 +130,10 @@ Errors on every endpoint: `application/problem+json` as specified in `specs/api-
 
 ### D11. Testing strategy
 - **Domain unit tests** — every premium-rating scenario and the domain rules of the other capabilities, data-driven where the spec gives several values.
-- **API integration tests** — `WebApplicationFactory` with a SQLite in-memory connection held open per test and `FakeTimeProvider`; one test per HTTP-observable scenario (status codes, error codes, payloads, triggers, concurrency).
+- **API integration tests** — `WebApplicationFactory` with `FakeTimeProvider` and a real PostgreSQL from **Testcontainers** (`Testcontainers.PostgreSql`, image `postgres:18`); one test per HTTP-observable scenario (status codes, error codes, payloads, triggers, concurrency). Docker must be running.
+  - One container per test run (an xUnit collection fixture). Migrations are applied once to a template database; each test gets a fresh database with `CREATE DATABASE <unique name> TEMPLATE <template>`.
+  - Rows are never deleted between tests: the append-only triggers (D5) reject that by design.
+  - PostgreSQL refuses to copy a template that has open connections, so the fixture clears the Npgsql connection pool after migrating the template (or connects to it with `Pooling=false`).
 - **Frontend unit tests** (Angular's default runner) — error mapping, field-error display on the quote form, agent header interceptor.
 - **Manual end-to-end smoke** — documented steps in the README; automated E2E is a stretch goal.
 - Test names contain the spec scenario name so the reviewer agent can build the traceability matrix.
@@ -150,12 +164,14 @@ For the aggregates (`Quote`, `Policy`) in groups 5–7, `test-writer` proposes t
 ## Risks / Trade-offs
 
 - [Time zone ids differ by OS (IANA vs Windows)] → use `TimeZoneInfo.FindSystemTimeZoneById("Europe/Madrid")`, which .NET resolves on Windows through ICU; covered by a startup check.
-- [SQLite has limited write concurrency] → acceptable for an agent back office; ADR-002 records the switch path to SQL Server or PostgreSQL.
-- [Decimal stored as TEXT in SQLite] → no SQL sums or money ordering (D4); integration tests check exact amounts after a round trip.
+- [Reviewers need Docker] → stated first in the README; `docker compose up --build` is the only command needed (ADR-002).
+- [The API image lacks time zone data] → use the Debian-based `aspnet` image, not Alpine or chiseled; the startup check fails fast.
+- [Integration tests need Docker and run slower] → one container per run, a cheap template copy per test (D11).
+- [Money round trip] → integration tests check exact amounts after storing and reading back.
 - [Derived statuses depend on "today"] → one `BusinessClock` used everywhere, pinned in tests.
 - [Exceptions for business rules] → confined to the domain boundary and mapped in one handler; documented in ADR-003.
 - [Parallel frontend and backend work may drift] → the OpenAPI file is frozen during implementation; changes to it need a spec update first.
 
 ## Migration Plan
 
-Not applicable (greenfield). The database is created by migrations on startup; deleting `northgate.db` resets the data. A small development seed (a few quotes and policies, one pending review) is loaded only when the database is empty and the environment is Development.
+Not applicable (greenfield). The database is created by migrations on startup; `docker compose down -v` resets the data. A small development seed (a few quotes and policies, one pending review) is loaded only when the database is empty and the environment is Development.

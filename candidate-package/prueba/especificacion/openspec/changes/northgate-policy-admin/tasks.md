@@ -3,19 +3,21 @@
 How to read this list:
 - **Owner** is the Claude Code subagent (`.claude/agents/`) or the main session. The human reviews and commits after every group.
 - **Tests first:** in each backend group, `test-writer` writes the tests for the named scenarios (red), then `backend-dev` makes them pass (green). Test names contain the scenario name. In the frontend track, `frontend-dev` writes each component's tests from the scenarios before the component itself (one agent instead of two, to save cost on UI work).
-- **Parallel tracks:** after group 1, **Track A (backend, groups 2–8)** and **Track B (frontend, groups 9–11)** run in separate git worktrees. They share only the frozen contract `prueba/especificacion/contract/openapi.yaml`. Group 12 joins them.
+- **Parallel tracks:** after group 1, **Track A (backend, groups 2–8)** and **Track B (frontend, groups 9–11)** run in separate git worktrees. They share only the frozen contract `prueba/especificacion/contract/openapi.yaml`. Group 12 joins them; to avoid merge conflicts, only Track A edits `prueba/compose.yaml`, and the `web` service is added to it in 12.2.
 - A scenario is tested in the group that builds the route it calls; cross-cutting behavior is first tested through test-only endpoints (design.md D11).
 
 ## 1. Architecture records — owner: main session (Opus)
 
-- [ ] 1.1 Write ADR-002 (SQLite + EF Core), ADR-003 (Problem Details and error codes), ADR-004 (money, rounding, time), ADR-005 (append-only premium ledger) in `prueba/especificacion/adr/`; verify each matches design.md D2–D5 and lists rejected alternatives
+- [x] 1.1 Write ADR-002 (PostgreSQL + EF Core, Docker Compose), ADR-003 (Problem Details and error codes), ADR-004 (money, rounding, time), ADR-005 (append-only premium ledger) in `prueba/especificacion/adr/`; verify each matches design.md D2–D5 and lists rejected alternatives
 - [x] 1.2 Lint the contract (`npx @redocly/cli lint prueba/especificacion/contract/openapi.yaml`) and verify it reports no errors
 
 ## 2. Backend scaffold — owner: backend-dev (Sonnet) · Track A
 
 - [ ] 2.1 Create `Northgate.slnx` with `Northgate.Domain`, `Northgate.Api` (in `prueba/src/backend/`) and `Northgate.Domain.Tests`, `Northgate.Api.Tests` (in `prueba/tests/`), target .NET 10; verify `dotnet build` succeeds
-- [ ] 2.2 Add packages: EF Core SQLite + Design, FluentValidation, Microsoft.Extensions.TimeProvider.Testing, Microsoft.AspNetCore.Mvc.Testing, xUnit; verify `dotnet test` runs with 0 tests and exit code 0
-- [ ] 2.3 Wire the composition root: `TimeProvider`, `BusinessClock` (Europe/Madrid), DbContext with migrations applied at startup, CORS for `http://localhost:4200`, enum-as-string JSON, port 5080; verify the API starts and responds on `http://localhost:5080`
+- [ ] 2.2 Add packages: Npgsql.EntityFrameworkCore.PostgreSQL, EF Core Design, FluentValidation, Microsoft.Extensions.TimeProvider.Testing, Microsoft.AspNetCore.Mvc.Testing, Testcontainers.PostgreSql, xUnit; verify `dotnet test` runs with 0 tests and exit code 0
+- [ ] 2.3 Wire the composition root: `TimeProvider`, `BusinessClock` (Europe/Madrid) with its startup check, DbContext on PostgreSQL with the connection string `ConnectionStrings:Northgate` and migrations applied at startup, CORS for `http://localhost:4200`, enum-as-string JSON, port 5080; verify the API starts against `docker compose up db` and responds on `http://localhost:5080`
+- [ ] 2.4 Containers (design.md D2): `prueba/src/backend/Dockerfile` (SDK build stage, runtime `mcr.microsoft.com/dotnet/aspnet:10.0`, not Alpine or chiseled) and `prueba/compose.yaml` with `db` (`postgres:18`, volume at `/var/lib/postgresql`, `pg_isready` healthcheck, development-only password) and `api` (starts when `db` is healthy); verify `docker compose up --build db api` from a clean state applies migrations and the API responds on `http://localhost:5080`, and `docker compose down -v` resets the data
+- [ ] 2.5 Integration test fixture (design.md D11): Testcontainers `postgres:18`, one container per run, migrated template database, fresh database per test via `CREATE DATABASE ... TEMPLATE`, `WebApplicationFactory` pointed at it with `FakeTimeProvider`; verify one smoke test gets two isolated databases in two tests and passes
 
 ## 3. API cross-cutting behavior — owners: test-writer → backend-dev · Track A
 
@@ -36,8 +38,8 @@ How to read this list:
 
 ## 6. Issue and premium ledger — owners: test-writer → backend-dev · Track A
 
-- [ ] 6.1 test-writer: tests for all `policy-issuance` scenarios, `api-errors` "Business-rule error shape" and "Unknown quote on issue", and the `premium-ledger` scenarios on record content and append-only (including direct SQL UPDATE/DELETE against the triggers, and "Missing header" on issue); verify they fail
-- [ ] 6.2 backend-dev: `Policies` (with `BusinessNameSearch`), `PolicyVersions`, `PremiumMovements` tables, unique index on `Policies.QuoteId`, concurrency tokens, append-only triggers in a migration; verify the trigger tests pass
+- [ ] 6.1 test-writer: tests for all `policy-issuance` scenarios, `api-errors` "Business-rule error shape" and "Unknown quote on issue", and the `premium-ledger` scenarios on record content and append-only (including direct SQL UPDATE/DELETE against the triggers, plus TRUNCATE per ADR-005, and "Missing header" on issue); verify they fail
+- [ ] 6.2 backend-dev: `Policies` (with `BusinessNameSearch`), `PolicyVersions`, `PremiumMovements` tables, unique index on `Policies.QuoteId`, concurrency tokens, append-only PL/pgSQL triggers (UPDATE/DELETE row-level, TRUNCATE statement-level, SQL in ADR-005) in a migration with a matching `Down`; verify the trigger tests pass
 - [ ] 6.3 backend-dev: `POST /api/policies` with status-based error mapping and one-transaction write; verify all 6.1 tests pass, including "Concurrent issue"
 
 ## 7. Endorsement and cancellation — owners: test-writer → backend-dev · Track A
@@ -58,6 +60,7 @@ How to read this list:
 - [ ] 9.2 Generate API types from the contract with `openapi-typescript` into `src/app/api/schema.ts` with an npm script; verify the script regenerates the file without diffs
 - [ ] 9.3 App shell: top bar with agent name (localStorage), navigation, notice area; `X-Agent-Name` interceptor; tests first: writes carry the header, reads work without it, write buttons are disabled until a name is set; verify tests pass
 - [ ] 9.4 Error handling: parse Problem Details into `ApiError`, messages mapped from code (QUOTE_EXPIRED, QUOTE_START_DATE_PASSED, SELF_APPROVAL_NOT_ALLOWED, CONFLICT, and the rest of the catalogue), fallback to `detail`, network failure, field errors copied onto form controls; tests first for every frontend scenario in `api-errors`; verify tests pass
+- [ ] 9.5 Container for the frontend (design.md D2): `prueba/src/frontend/Dockerfile` (Node 24 build stage, then nginx) and `nginx.conf` (serve the built app, fallback to `index.html` for client routes, forward `/api/` to `http://api:5080`); do not edit `prueba/compose.yaml` (see 12.2); verify `docker build` succeeds and the container serves the app on port 80
 
 ## 10. Frontend quotes — owner: frontend-dev · Track B
 
@@ -73,8 +76,8 @@ How to read this list:
 
 ## 12. Integration and independent review — owners: checker (Haiku), spec-reviewer (Opus), main session
 
-- [ ] 12.1 checker: run all backend and frontend tests and `openspec validate --all --strict`; grep for `DateTime.Now`, `DateTime.UtcNow`, `double`/`float` money; verify all PASS
-- [ ] 12.2 Run backend and frontend together from a clean clone following the README steps; walk through quote → review → issue → endorse → cancel → history → search; verify each step against the scenarios and record the result
+- [ ] 12.1 checker: with Docker running, run all backend and frontend tests and `openspec validate --all --strict`; grep for `DateTime.Now`, `DateTime.UtcNow`, `double`/`float` money; verify all PASS
+- [ ] 12.2 Add the `web` service (port 4200, built from `prueba/src/frontend/Dockerfile`, after `api`) to `prueba/compose.yaml`; run `docker compose up --build` from a clean clone following the README steps; walk through quote → review → issue → endorse → cancel → history → search; verify each step against the scenarios and record the result
 - [ ] 12.3 spec-reviewer (fresh context, spec + diff only): traceability matrix requirement → scenario → test → code, findings ranked by severity; verify every blocker and major finding is fixed or explicitly accepted in the README
 - [ ] 12.4 Main session: fill every README section (AI tools, spec summary, decisions, discarded options, corrections from `ai-log.md`, how to run, observations and cuts); verify no section still says "(your answer)"
 

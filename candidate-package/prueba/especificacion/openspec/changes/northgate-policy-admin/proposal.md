@@ -91,6 +91,7 @@ None (greenfield).
 
 ## Impact
 
-- New code: `prueba/src/backend/` (.NET 10 Web API, EF Core + SQLite), `prueba/src/frontend/` (Angular 21), tests in `prueba/tests/`.
+- New code: `prueba/src/backend/` (.NET 10 Web API, EF Core + PostgreSQL), `prueba/src/frontend/` (Angular 21), tests in `prueba/tests/`, and `prueba/compose.yaml` to run database, API, and frontend with Docker (ADR-002).
+- Running the solution and its integration tests requires Docker.
 - New contract: `prueba/especificacion/contract/openapi.yaml`, the frontend–backend contract.
 - New architecture records: `prueba/especificacion/adr/`.

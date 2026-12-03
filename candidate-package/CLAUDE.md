@@ -30,7 +30,7 @@ A technical assessment. Two parts with **different AI rules**:
 
 ## Technical conventions
 
-- **Backend:** .NET 10, ASP.NET Core Web API, EF Core + SQLite. Modular monolith (ADR-001): a pure `Domain` project (rating and policy rules, no infrastructure references) plus an API organized by feature.
+- **Backend:** .NET 10, ASP.NET Core Web API, EF Core + PostgreSQL (Npgsql). Runs with Docker Compose (`prueba/compose.yaml`); integration tests use Testcontainers, so Docker must be running (ADR-002). Modular monolith (ADR-001): a pure `Domain` project (rating and policy rules, no infrastructure references) plus an API organized by feature.
 - **Money:** `decimal` only, 2 decimals, rounding mode as defined in the spec. Never `double`/`float`.
 - **Time:** inject `TimeProvider`; never call `DateTime.Now`/`DateTime.UtcNow`/`DateOnly.FromDateTime(DateTime.Now)` in logic.
 - **Errors (NFR2):** every validation and business-rule failure is returned as ProblemDetails (RFC 9457) with a stable machine-readable `code`; the frontend maps it to a user-facing message.

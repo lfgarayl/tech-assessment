@@ -28,7 +28,7 @@ Business rules live in a `Domain` project with no infrastructure references. The
 
 **Positive**
 - Atomic operations with a plain database transaction: no saga, outbox, or eventual consistency.
-- One process to run, debug, and test. Clean-checkout setup is `dotnet run` plus `ng serve`.
+- One process to run, debug, and test. Clean-checkout setup is `docker compose up` (database, API, and frontend; ADR-002).
 - Fast to build within the time box.
 
 **Negative / accepted trade-offs**
@@ -37,7 +37,7 @@ Business rules live in a `Domain` project with no infrastructure references. The
 
 **How it scales**
 - *Traffic:* the API is stateless (acting agent comes in a header, "today" from `TimeProvider`, no session), so it scales horizontally behind a load balancer.
-- *Data:* the database is the bottleneck. Move from SQLite to SQL Server or PostgreSQL (an EF Core provider change), add search indexes, and send read-only search and history to a read replica.
+- *Data:* the database is the bottleneck. Move PostgreSQL to a managed service (ADR-002), add search indexes, and send read-only search and history to a read replica.
 - *Team / change rate:* module boundaries allow extraction later (strangler fig). The first candidate is **Rating**: it has no database and is the most likely to change on its own release cycle. Extraction replaces an in-process interface with an HTTP call.
 
 ## Alternatives considered
