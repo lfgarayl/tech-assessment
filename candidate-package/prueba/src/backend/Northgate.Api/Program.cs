@@ -42,6 +42,7 @@ using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<NorthgateDbContext>().Database.Migrate();
 }
+await DemoSeed.RunAsync(app.Services);
 
 // Pipeline order (D13): request logging, exception handler, status code pages, routing and endpoints.
 // The framework answers a wrong content type with an empty 415; the spec maps it to 400 VALIDATION_FAILED.

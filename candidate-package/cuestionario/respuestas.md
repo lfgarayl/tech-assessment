@@ -21,7 +21,15 @@ The plan would change if the execution plan did not changed, so probably there i
 ## Q02
 *Write the message itself, 120-200 words.*
 
-(your answer)
+ Hello MR [Operations Director Name],
+
+ I would like to give you as much context as I can in this message to help you understand the recent issues we are having with the document-upload service, cause and possible solutions with the ETAs. 
+
+ As you know the document-upload service is failing for 35% of uploads since 14:10 today, it is already affecting a major process in the company along with the payroll process that run on Friday EOD. So our team with urgency started the analysis and we noticed a possible issue with the storage quota, part of our team are still working in the diagnose since we want to make sure that this is the root cause of the issue and discard other problems as well.
+
+We have two possible solutions for this that can be complementary, the first one is to do a configuration change that I can make by myself and can take up to one hour and a capacity request to the infrastructure team that normally takes one business day, I suggest to take actions immediately while in paralell we are still confirming our findings, if the solution is not completed then we probably will have time to find another solution before Friday EOD or if any other issue comes up after diagnose.
+
+Thanks for your attention and I will be ready for any desicion you make.
 
 ---
 

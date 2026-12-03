@@ -45,6 +45,25 @@ public sealed class CancellationRequestValidator : AbstractValidator<Cancellatio
     }
 }
 
+public sealed class SearchPoliciesQueryValidator : AbstractValidator<SearchPoliciesQuery>
+{
+    public SearchPoliciesQueryValidator()
+    {
+        RuleFor(x => x.Status)
+            .Must(s => Enum.TryParse<PolicyStatus>(s, out var v) && Enum.IsDefined(v) && s == v.ToString())
+            .When(x => !string.IsNullOrEmpty(x.Status))
+            .WithErrorCode("INVALID_VALUE").WithMessage("Status must be one of Active, Cancelled, Expired.")
+            .OverridePropertyName("status");
+
+        RuleFor(x => x.Query)
+            .Must(q => q!.Trim().Length <= 200).When(x => x.Query is not null)
+            .WithErrorCode("TOO_LONG").WithMessage("The search text must be at most 200 characters.")
+            .OverridePropertyName("query");
+
+        this.AddPagingRules(x => x.Page, x => x.PageSize);
+    }
+}
+
 internal static class ChangeValidation
 {
     public static IRuleBuilderOptions<T, string?> ChangeReason<T>(this IRuleBuilderInitial<T, string?> rule) =>
@@ -71,6 +90,7 @@ public static class PolicyEndpoints
         services.AddScoped<IValidator<IssuePolicyRequest>, IssuePolicyRequestValidator>();
         services.AddScoped<IValidator<EndorsementRequest>, EndorsementRequestValidator>();
         services.AddScoped<IValidator<CancellationRequest>, CancellationRequestValidator>();
+        services.AddScoped<IValidator<SearchPoliciesQuery>, SearchPoliciesQueryValidator>();
         return services;
     }
 
@@ -78,10 +98,36 @@ public static class PolicyEndpoints
     {
         var group = app.MapGroup("/api/policies");
         group.MapPost("/", IssueAsync).RequireAgent().Validate<IssuePolicyRequest>();
+        group.MapGet("/", SearchAsync).Validate<SearchPoliciesQuery>();
         group.MapGet("/{policyNumber}", GetAsync);
         group.MapPost("/{policyNumber}/endorsements", EndorseAsync).RequireAgent().Validate<EndorsementRequest>();
         group.MapPost("/{policyNumber}/cancellation", CancelAsync).RequireAgent().Validate<CancellationRequest>();
         return app;
+    }
+
+    private static async Task<IResult> SearchAsync([AsParameters] SearchPoliciesQuery query, NorthgateDbContext db, BusinessClock clock, CancellationToken ct)
+    {
+        var today = clock.Today;
+        var page = query.Page is null ? 1 : PagingRules.Parse(query.Page);
+        var pageSize = query.PageSize is null ? PagingRules.DefaultPageSize : PagingRules.Parse(query.PageSize);
+
+        var policies = db.Policies.AsNoTracking().WhereMatches(query.Query);
+        if (!string.IsNullOrEmpty(query.Status)) policies = policies.WhereStatus(Enum.Parse<PolicyStatus>(query.Status), today);
+
+        var totalCount = await policies.CountAsync(ct);
+        var rows = await policies.OrderByDescending(p => p.IssuedAt).ThenByDescending(p => p.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(p => new
+            {
+                p.PolicyNumber, p.BusinessName, p.BusinessType, p.IsCancelled, TermStart = p.Term.Start, TermEnd = p.Term.End,
+                Latest = p.Versions.OrderByDescending(v => v.VersionNumber).Select(v => new { v.InsuredValue, v.AnnualPremium }).First(),
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(r => new PolicySummaryResponse(r.PolicyNumber, r.BusinessName, r.BusinessType.ToString(),
+            r.IsCancelled ? PolicyStatus.Cancelled : today > r.TermEnd ? PolicyStatus.Expired : PolicyStatus.Active,
+            r.TermStart, r.TermEnd, r.Latest.InsuredValue, r.Latest.AnnualPremium)).ToList();
+        return Results.Ok(new PolicyPageResponse(page, pageSize, totalCount, (totalCount + pageSize - 1) / pageSize, items));
     }
 
     private static async Task<IResult> GetAsync(string policyNumber, NorthgateDbContext db, BusinessClock clock, CancellationToken ct)

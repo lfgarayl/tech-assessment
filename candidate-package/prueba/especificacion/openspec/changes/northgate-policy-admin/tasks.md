@@ -51,9 +51,9 @@ How to read this list:
 
 ## 8. History and search — owners: test-writer → backend-dev · Track A
 
-- [ ] 8.1 test-writer: tests for all `policy-history` and `policy-search` scenarios, `premium-ledger` "Read requests do not need it", `api-errors` "Malformed number in the path", "Malformed number in a query parameter", and "Page size too large"; verify they fail
-- [ ] 8.2 backend-dev: `GET /api/policies/{policyNumber}` (versions, movements, premium in force, net premium; the endpoint was added early in group 7 because the 7.1 tests read the policy back — 8.2 verifies it against the 8.1 tests) and `GET /api/policies` (query on `BusinessNameSearch`, derived-status filter, pagination, ordering by `IssuedAt DESC, Id DESC`); verify all 8.1 tests pass
-- [ ] 8.3 backend-dev: Demo seed loaded when `Seed:Enabled` is true and the database is empty: quotes (one PendingReview) and policies in each status. Expired and past policies are written **directly to the database**, bypassing domain rules (backdated issue is forbidden) but still inserting movements through the append-only table; verify a fresh start shows Active, Cancelled, and Expired policies via `GET /api/policies`
+- [x] 8.1 test-writer: tests for all `policy-history` and `policy-search` scenarios, `premium-ledger` "Read requests do not need it", `api-errors` "Malformed number in the path", "Malformed number in a query parameter", and "Page size too large"; verify they fail
+- [x] 8.2 backend-dev: `GET /api/policies/{policyNumber}` (versions, movements, premium in force, net premium; the endpoint was added early in group 7 because the 7.1 tests read the policy back — 8.2 verifies it against the 8.1 tests) and `GET /api/policies` (query on `BusinessNameSearch`, derived-status filter, pagination, ordering by `IssuedAt DESC, Id DESC`); verify all 8.1 tests pass
+- [x] 8.3 backend-dev: Demo seed loaded when `Seed:Enabled` is true and the database is empty: quotes (one PendingReview) and policies in each status. Expired and past policies are written **directly to the database**, bypassing domain rules (backdated issue is forbidden) but still inserting movements through the append-only table; verify a fresh start shows Active, Cancelled, and Expired policies via `GET /api/policies`
 
 ## 9. Frontend foundation — owner: frontend-dev (Sonnet) · Track B (parallel with Track A)
 

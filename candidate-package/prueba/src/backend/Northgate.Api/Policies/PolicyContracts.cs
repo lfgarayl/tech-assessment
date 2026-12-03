@@ -41,3 +41,11 @@ public sealed record PolicyDetailResponse(
             p.Movements.OrderBy(m => m.Id).Select(PremiumMovementResponse.From).ToList());
     }
 }
+
+/// <summary>Query of GET /api/policies; page values are strings so that the validator reports INVALID_FORMAT (design D3).</summary>
+public sealed record SearchPoliciesQuery(string? Query, string? Status, string? Page, string? PageSize);
+
+public sealed record PolicySummaryResponse(string PolicyNumber, string BusinessName, string BusinessType, PolicyStatus Status, DateOnly TermStart,
+    DateOnly TermEnd, decimal CurrentInsuredValue, decimal PremiumInForce);
+
+public sealed record PolicyPageResponse(int Page, int PageSize, int TotalCount, int TotalPages, IReadOnlyList<PolicySummaryResponse> Items);

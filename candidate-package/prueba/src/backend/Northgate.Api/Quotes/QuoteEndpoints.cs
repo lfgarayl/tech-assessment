@@ -69,8 +69,8 @@ public static class QuoteEndpoints
     private static async Task<IResult> ListAsync([AsParameters] ListQuotesQuery query, NorthgateDbContext db, BusinessClock clock, CancellationToken ct)
     {
         var today = clock.Today;
-        var page = query.Page is null ? 1 : ListQuotesQueryValidator.Parse(query.Page);
-        var pageSize = query.PageSize is null ? ListQuotesQueryValidator.DefaultPageSize : ListQuotesQueryValidator.Parse(query.PageSize);
+        var page = query.Page is null ? 1 : PagingRules.Parse(query.Page);
+        var pageSize = query.PageSize is null ? PagingRules.DefaultPageSize : PagingRules.Parse(query.PageSize);
 
         IQueryable<Quote> quotes = db.Quotes.AsNoTracking().Include(q => q.Policy);
         if (!string.IsNullOrEmpty(query.Status)) quotes = quotes.WhereStatus(Enum.Parse<QuoteStatus>(query.Status), today);

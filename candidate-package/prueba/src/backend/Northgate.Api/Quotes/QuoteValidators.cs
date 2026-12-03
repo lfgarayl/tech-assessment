@@ -1,5 +1,5 @@
-using System.Globalization;
 using FluentValidation;
+using Northgate.Api.Common;
 using Northgate.Api.Infrastructure;
 using Northgate.Domain.Quotes;
 using Northgate.Domain.Rating;
@@ -51,14 +51,6 @@ public sealed class ReviewDecisionRequestValidator : AbstractValidator<ReviewDec
 
 public sealed class ListQuotesQueryValidator : AbstractValidator<ListQuotesQuery>
 {
-    public const int DefaultPageSize = 20;
-    public const int MaxPageSize = 100;
-
-    public static bool TryParse(string? value, out int result) =>
-        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out result);
-
-    public static int Parse(string value) => int.Parse(value, NumberStyles.None, CultureInfo.InvariantCulture);
-
     public ListQuotesQueryValidator()
     {
         RuleFor(x => x.Status)
@@ -67,16 +59,6 @@ public sealed class ListQuotesQueryValidator : AbstractValidator<ListQuotesQuery
             .WithErrorCode("INVALID_VALUE").WithMessage("Status must be one of Open, PendingReview, Rejected, Expired, Issued.")
             .OverridePropertyName("status");
 
-        RuleFor(x => x.Page).Cascade(CascadeMode.Stop)
-            .Must(p => ListQuotesQueryValidator.TryParse(p, out _)).WithErrorCode("INVALID_FORMAT").WithMessage("Page must be a whole number.")
-            .Must(p => ListQuotesQueryValidator.Parse(p!) >= 1).WithErrorCode("OUT_OF_RANGE").WithMessage("Page must be at least 1.")
-            .When(x => x.Page is not null)
-            .OverridePropertyName("page");
-
-        RuleFor(x => x.PageSize).Cascade(CascadeMode.Stop)
-            .Must(p => ListQuotesQueryValidator.TryParse(p, out _)).WithErrorCode("INVALID_FORMAT").WithMessage("Page size must be a whole number.")
-            .Must(p => ListQuotesQueryValidator.Parse(p!) is >= 1 and <= MaxPageSize).WithErrorCode("OUT_OF_RANGE").WithMessage($"Page size must be between 1 and {MaxPageSize}.")
-            .When(x => x.PageSize is not null)
-            .OverridePropertyName("pageSize");
+        this.AddPagingRules(x => x.Page, x => x.PageSize);
     }
 }
