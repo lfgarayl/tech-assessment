@@ -14,7 +14,7 @@ rules:
     - State explicitly what is in scope, out of scope, and which requirement ids (R01-R07, NFR1, NFR2) are covered.
     - List every assumption that resolves an ambiguity in ENUNCIADO.md, numbered (A01, A02, ...).
   specs:
-    - Every requirement names the source requirement id from ENUNCIADO.md (e.g. "Source: R03").
+    - 'Every requirement names the source requirement id from ENUNCIADO.md (e.g. "Source: R03").'
     - Every scenario is measurable - concrete input values and exact expected output (amounts to 2 decimals, dates, status, error code).
     - Cover boundaries - min/max insured value, exactly 500,000, the 150.00 minimum, start date today and +60 days, quote day 30/31, effective date on term end.
     - Every business-rule violation scenario names the machine-readable error code returned by the API.

@@ -1,0 +1,606 @@
+openapi: 3.1.0
+info:
+  title: Northgate Cover — Agent API
+  version: 1.0.0
+  description: |
+    Contract between the Angular SPA and the .NET Web API. Behavior is specified in
+    `../openspec/` (requirement ids R01–R07, NFR1, NFR2 and assumptions A01–A24).
+
+    Conventions:
+    - Dates are ISO-8601 calendar dates (`YYYY-MM-DD`); "today" is the Europe/Madrid date.
+    - Timestamps are ISO-8601 UTC (`2027-06-01T09:30:00Z`), set by the server.
+    - Money is a JSON number in euros with at most 2 decimals; the server calculates every amount.
+    - Write requests require the `X-Agent-Name` header; reads do not.
+    - Every error is `application/problem+json` (see `ProblemDetails`).
+
+servers:
+  - url: http://localhost:5080
+    description: Local development
+
+# Authentication is out of scope (single agent role); the acting agent is the X-Agent-Name header.
+security: []
+
+tags:
+  - name: Reference
+    description: Business types, rating constants, and the current quote review rule.
+  - name: Quotes
+    description: Quotes and their review (R01, R07).
+  - name: Policies
+    description: Issue, endorse, cancel, history, and search (R02-R06).
+
+paths:
+  /api/reference:
+    get:
+      tags: [Reference]
+      operationId: getReferenceData
+      summary: Business types, rating constants, and the current quote review rule
+      responses:
+        '200':
+          description: Reference data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReferenceData' }
+
+  /api/quotes:
+    post:
+      tags: [Quotes]
+      operationId: createQuote
+      summary: Create and price a quote (R01, R07)
+      parameters:
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateQuoteRequest' }
+      responses:
+        '201':
+          description: Quote created
+          headers:
+            Location: { schema: { type: string }, description: '/api/quotes/{quoteNumber}' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    get:
+      tags: [Quotes]
+      operationId: listQuotes
+      summary: List quotes, newest first, optionally by status
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/QuoteStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of quotes
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QuotePage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/quotes/{quoteNumber}:
+    get:
+      tags: [Quotes]
+      operationId: getQuote
+      summary: Read a quote with its current status (R01, R07)
+      parameters:
+        - $ref: '#/components/parameters/QuoteNumber'
+      responses:
+        '200':
+          description: The quote with its current status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/quotes/{quoteNumber}/approve:
+    post:
+      tags: [Quotes]
+      operationId: approveQuote
+      summary: Approve a quote pending review (R07, four-eyes)
+      parameters:
+        - $ref: '#/components/parameters/QuoteNumber'
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+      responses:
+        '200':
+          description: Quote approved; status Open
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+          description: QUOTE_NOT_PENDING_REVIEW, QUOTE_EXPIRED, SELF_APPROVAL_NOT_ALLOWED
+
+  /api/quotes/{quoteNumber}/reject:
+    post:
+      tags: [Quotes]
+      operationId: rejectQuote
+      summary: Reject a quote pending review (R07, four-eyes)
+      parameters:
+        - $ref: '#/components/parameters/QuoteNumber'
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReviewDecisionRequest' }
+      responses:
+        '200':
+          description: Quote rejected; status Rejected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Quote' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+          description: QUOTE_NOT_PENDING_REVIEW, QUOTE_EXPIRED, SELF_APPROVAL_NOT_ALLOWED
+
+  /api/policies:
+    post:
+      tags: [Policies]
+      operationId: issuePolicy
+      summary: Issue a policy from a valid quote (R02)
+      parameters:
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssuePolicyRequest' }
+      responses:
+        '201':
+          description: Policy issued
+          headers:
+            Location: { schema: { type: string }, description: '/api/policies/{policyNumber}' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+          description: QUOTE_ALREADY_ISSUED, QUOTE_REVIEW_REQUIRED, QUOTE_EXPIRED, QUOTE_START_DATE_PASSED
+    get:
+      tags: [Policies]
+      operationId: searchPolicies
+      summary: Search policies by number or business name, filter by status (R06)
+      parameters:
+        - name: query
+          in: query
+          description: Policy number prefix or business name substring, case-insensitive. Empty matches all.
+          schema: { type: string, maxLength: 200 }
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PolicyStatus' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: A page of policies, newest issued first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/policies/{policyNumber}:
+    get:
+      tags: [Policies]
+      operationId: getPolicy
+      summary: Policy detail with versions and premium movements (R05)
+      parameters:
+        - $ref: '#/components/parameters/PolicyNumber'
+      responses:
+        '200':
+          description: The policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/policies/{policyNumber}/endorsements:
+    post:
+      tags: [Policies]
+      operationId: endorsePolicy
+      summary: Change the insured value from an effective date (R03)
+      parameters:
+        - $ref: '#/components/parameters/PolicyNumber'
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EndorsementRequest' }
+      responses:
+        '201':
+          description: Endorsement recorded; returns the updated policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+          description: POLICY_NOT_ACTIVE, EFFECTIVE_DATE_OUT_OF_RANGE, EFFECTIVE_DATE_OUT_OF_SEQUENCE, NO_CHANGE
+
+  /api/policies/{policyNumber}/cancellation:
+    post:
+      tags: [Policies]
+      operationId: cancelPolicy
+      summary: Cancel the policy from an effective date (R04)
+      parameters:
+        - $ref: '#/components/parameters/PolicyNumber'
+        - $ref: '#/components/parameters/AgentName'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancellationRequest' }
+      responses:
+        '201':
+          description: Cancellation recorded; returns the updated policy
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PolicyDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+          description: POLICY_NOT_ACTIVE, EFFECTIVE_DATE_OUT_OF_RANGE, EFFECTIVE_DATE_OUT_OF_SEQUENCE
+
+components:
+  parameters:
+    AgentName:
+      name: X-Agent-Name
+      in: header
+      required: true
+      description: Acting agent (1–100 characters after trimming). Missing or blank → 400 AGENT_REQUIRED.
+      schema: { type: string, maxLength: 100 }
+    QuoteNumber:
+      name: quoteNumber
+      in: path
+      required: true
+      schema: { type: string, pattern: '^Q-\d{4}-\d{6}$', examples: ['Q-2026-000001'] }
+    PolicyNumber:
+      name: policyNumber
+      in: path
+      required: true
+      schema: { type: string, pattern: '^NGC-\d{4}-\d{6}$', examples: ['NGC-2026-000001'] }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  responses:
+    BadRequest:
+      description: VALIDATION_FAILED (with field errors) or AGENT_REQUIRED
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: https://northgate.example/errors/validation-failed
+            title: One or more fields are invalid.
+            status: 400
+            detail: Check the highlighted fields.
+            code: VALIDATION_FAILED
+            traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+            errors:
+              insuredValue:
+                - code: OUT_OF_RANGE
+                  message: Insured value must be between 10,000.00 and 2,000,000.00.
+    NotFound:
+      description: NOT_FOUND
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: CONFLICT — a concurrent change was detected; reload and retry
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    BusinessRule:
+      description: A business-rule violation; `code` names the rule
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: https://northgate.example/errors/quote-expired
+            title: The quote has expired.
+            status: 422
+            detail: Quote Q-2026-000001 expired on 2026-12-31. Create a new quote.
+            code: QUOTE_EXPIRED
+            traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+
+  schemas:
+    BusinessType:
+      type: string
+      enum: [Office, RetailShop, Restaurant, Workshop]
+    QuoteStatus:
+      type: string
+      enum: [Open, PendingReview, Rejected, Expired, Issued]
+      description: Precedence when several apply — Issued, Rejected, Expired, PendingReview, Open.
+    PolicyStatus:
+      type: string
+      enum: [Active, Cancelled, Expired]
+    MovementType:
+      type: string
+      enum: [Issue, Endorsement, Cancellation]
+    ReviewReasonCode:
+      type: string
+      enum: [HIGH_INSURED_VALUE, HIGH_HAZARD_TRADE]
+    Money:
+      type: number
+      description: Euros, at most 2 decimals.
+      examples: [420.00]
+
+    ReferenceData:
+      type: object
+      required: [businessTypes, ratingRules, quoteReviewRule]
+      properties:
+        businessTypes:
+          type: array
+          items:
+            type: object
+            required: [code, name, ratePerThousand]
+            properties:
+              code: { $ref: '#/components/schemas/BusinessType' }
+              name: { type: string, examples: ['Retail shop'] }
+              ratePerThousand: { type: number, examples: [2.10] }
+        ratingRules:
+          type: object
+          required: [insuredValueMin, insuredValueMax, largeValueThreshold, largeValueLoadingPercent, minimumPremium, quoteValidityDays, maxStartDateDaysAhead]
+          properties:
+            insuredValueMin: { $ref: '#/components/schemas/Money' }
+            insuredValueMax: { $ref: '#/components/schemas/Money' }
+            largeValueThreshold: { $ref: '#/components/schemas/Money' }
+            largeValueLoadingPercent: { type: number, examples: [10] }
+            minimumPremium: { $ref: '#/components/schemas/Money' }
+            quoteValidityDays: { type: integer, examples: [30] }
+            maxStartDateDaysAhead: { type: integer, examples: [60] }
+        quoteReviewRule:
+          type: object
+          required: [generalThreshold, hazardousTrades, hazardousThreshold]
+          properties:
+            generalThreshold: { $ref: '#/components/schemas/Money' }
+            hazardousTrades:
+              type: array
+              items: { $ref: '#/components/schemas/BusinessType' }
+            hazardousThreshold: { $ref: '#/components/schemas/Money' }
+
+    CreateQuoteRequest:
+      type: object
+      required: [businessName, businessType, insuredValue, startDate]
+      properties:
+        businessName: { type: string, minLength: 2, maxLength: 200, description: Trimmed by the server. }
+        businessType: { $ref: '#/components/schemas/BusinessType' }
+        insuredValue:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          minimum: 10000
+          maximum: 2000000
+        startDate: { type: string, format: date, description: Today to today + 60 days. }
+
+    ReviewReason:
+      type: object
+      required: [code, message]
+      properties:
+        code: { $ref: '#/components/schemas/ReviewReasonCode' }
+        message: { type: string, examples: ['Insured values above 1,000,000.00 require review.'] }
+
+    ReviewDecision:
+      type: object
+      required: [outcome, decidedBy, decidedAt, reason]
+      properties:
+        outcome: { type: string, enum: [Approved, Rejected] }
+        decidedBy: { type: string }
+        decidedAt: { type: string, format: date-time }
+        reason: { type: string }
+
+    ReviewDecisionRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    Quote:
+      type: object
+      required: [quoteNumber, businessName, businessType, insuredValue, startDate, annualPremium, createdOn, validUntil, createdAt, createdBy, status, reviewRequired, reviewReasons]
+      properties:
+        quoteNumber: { type: string, examples: ['Q-2026-000001'] }
+        businessName: { type: string }
+        businessType: { $ref: '#/components/schemas/BusinessType' }
+        insuredValue: { $ref: '#/components/schemas/Money' }
+        startDate: { type: string, format: date }
+        annualPremium: { $ref: '#/components/schemas/Money' }
+        createdOn: { type: string, format: date, description: Europe/Madrid date of creation. }
+        validUntil: { type: string, format: date, description: 'createdOn + 30 days, inclusive.' }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        status: { $ref: '#/components/schemas/QuoteStatus' }
+        reviewRequired: { type: boolean }
+        reviewReasons:
+          type: array
+          items: { $ref: '#/components/schemas/ReviewReason' }
+        reviewDecision:
+          oneOf: [{ $ref: '#/components/schemas/ReviewDecision' }, { type: 'null' }]
+        policyNumber:
+          type: [string, 'null']
+          description: Set when status is Issued.
+
+    QuotePage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/Quote' }
+
+    IssuePolicyRequest:
+      type: object
+      required: [quoteNumber]
+      properties:
+        quoteNumber: { type: string, examples: ['Q-2026-000001'] }
+
+    EndorsementRequest:
+      type: object
+      required: [newInsuredValue, effectiveDate, reason]
+      properties:
+        newInsuredValue:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          minimum: 10000
+          maximum: 2000000
+        effectiveDate: { type: string, format: date }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    CancellationRequest:
+      type: object
+      required: [effectiveDate, reason]
+      properties:
+        effectiveDate: { type: string, format: date }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    PolicyVersion:
+      type: object
+      required: [versionNumber, effectiveDate, insuredValue, annualPremium, recordedAt, recordedBy]
+      properties:
+        versionNumber: { type: integer, minimum: 1 }
+        effectiveDate: { type: string, format: date }
+        insuredValue: { $ref: '#/components/schemas/Money' }
+        annualPremium: { $ref: '#/components/schemas/Money' }
+        recordedAt: { type: string, format: date-time }
+        recordedBy: { type: string }
+
+    PremiumMovement:
+      type: object
+      required: [movementId, type, versionNumber, effectiveDate, amount, recordedAt, recordedBy, reason]
+      properties:
+        movementId: { type: integer }
+        type: { $ref: '#/components/schemas/MovementType' }
+        versionNumber: { type: integer, description: Policy version in force after the movement. }
+        effectiveDate: { type: string, format: date }
+        amount:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Signed. Positive = charged, negative = returned.
+        recordedAt: { type: string, format: date-time }
+        recordedBy: { type: string }
+        reason: { type: string }
+
+    PolicySummary:
+      type: object
+      required: [policyNumber, businessName, businessType, status, termStart, termEnd, currentInsuredValue, premiumInForce]
+      properties:
+        policyNumber: { type: string, examples: ['NGC-2026-000001'] }
+        businessName: { type: string }
+        businessType: { $ref: '#/components/schemas/BusinessType' }
+        status: { $ref: '#/components/schemas/PolicyStatus' }
+        termStart: { type: string, format: date }
+        termEnd: { type: string, format: date }
+        currentInsuredValue: { $ref: '#/components/schemas/Money' }
+        premiumInForce:
+          allOf: [{ $ref: '#/components/schemas/Money' }]
+          description: Annual premium of the latest version.
+
+    PolicyDetail:
+      allOf:
+        - $ref: '#/components/schemas/PolicySummary'
+        - type: object
+          required: [quoteNumber, termDays, netPremiumCharged, issuedAt, issuedBy, versions, movements]
+          properties:
+            quoteNumber: { type: string }
+            termDays: { type: integer, examples: [365] }
+            netPremiumCharged:
+              allOf: [{ $ref: '#/components/schemas/Money' }]
+              description: Sum of all premium movements.
+            cancellationEffectiveDate:
+              type: [string, 'null']
+              format: date
+            issuedAt: { type: string, format: date-time }
+            issuedBy: { type: string }
+            versions:
+              type: array
+              items: { $ref: '#/components/schemas/PolicyVersion' }
+            movements:
+              type: array
+              items: { $ref: '#/components/schemas/PremiumMovement' }
+
+    PolicyPage:
+      allOf:
+        - $ref: '#/components/schemas/PageInfo'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items: { $ref: '#/components/schemas/PolicySummary' }
+
+    PageInfo:
+      type: object
+      required: [page, pageSize, totalCount, totalPages]
+      properties:
+        page: { type: integer, minimum: 1 }
+        pageSize: { type: integer, minimum: 1, maximum: 100 }
+        totalCount: { type: integer, minimum: 0 }
+        totalPages: { type: integer, minimum: 0 }
+
+    FieldError:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [REQUIRED, OUT_OF_RANGE, TOO_SHORT, TOO_LONG, INVALID_VALUE, INVALID_FORMAT]
+        message: { type: string }
+
+    ProblemDetails:
+      type: object
+      description: RFC 9457 Problem Details with Northgate extensions `code`, `traceId`, `errors`.
+      required: [type, title, status, detail, code, traceId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - AGENT_REQUIRED
+            - NOT_FOUND
+            - CONFLICT
+            - INTERNAL_ERROR
+            - QUOTE_EXPIRED
+            - QUOTE_ALREADY_ISSUED
+            - QUOTE_REVIEW_REQUIRED
+            - QUOTE_START_DATE_PASSED
+            - QUOTE_NOT_PENDING_REVIEW
+            - SELF_APPROVAL_NOT_ALLOWED
+            - POLICY_NOT_ACTIVE
+            - EFFECTIVE_DATE_OUT_OF_RANGE
+            - EFFECTIVE_DATE_OUT_OF_SEQUENCE
+            - NO_CHANGE
+        traceId: { type: string }
+        errors:
+          type: object
+          description: Present for VALIDATION_FAILED. Keys are request field names as sent in JSON.
+          additionalProperties:
+            type: array
+            items: { $ref: '#/components/schemas/FieldError' }

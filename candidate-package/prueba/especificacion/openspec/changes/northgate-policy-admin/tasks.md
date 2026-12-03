@@ -1,0 +1,84 @@
+# Tasks
+
+How to read this list:
+- **Owner** is the Claude Code subagent (`.claude/agents/`) or the main session. The human reviews and commits after every group.
+- **Tests first:** in each backend group, `test-writer` writes the tests for the named scenarios (red), then `backend-dev` makes them pass (green). Test names contain the scenario name. In the frontend track, `frontend-dev` writes each component's tests from the scenarios before the component itself (one agent instead of two, to save cost on UI work).
+- **Parallel tracks:** after group 1, **Track A (backend, groups 2–8)** and **Track B (frontend, groups 9–11)** run in separate git worktrees. They share only the frozen contract `prueba/especificacion/contract/openapi.yaml`. Group 12 joins them.
+- A scenario is tested in the group that builds the route it calls; cross-cutting behavior is first tested through test-only endpoints (design.md D11).
+
+## 1. Architecture records — owner: main session (Opus)
+
+- [ ] 1.1 Write ADR-002 (SQLite + EF Core), ADR-003 (Problem Details and error codes), ADR-004 (money, rounding, time), ADR-005 (append-only premium ledger) in `prueba/especificacion/adr/`; verify each matches design.md D2–D5 and lists rejected alternatives
+- [x] 1.2 Lint the contract (`npx @redocly/cli lint prueba/especificacion/contract/openapi.yaml`) and verify it reports no errors
+
+## 2. Backend scaffold — owner: backend-dev (Sonnet) · Track A
+
+- [ ] 2.1 Create `Northgate.slnx` with `Northgate.Domain`, `Northgate.Api` (in `prueba/src/backend/`) and `Northgate.Domain.Tests`, `Northgate.Api.Tests` (in `prueba/tests/`), target .NET 10; verify `dotnet build` succeeds
+- [ ] 2.2 Add packages: EF Core SQLite + Design, FluentValidation, Microsoft.Extensions.TimeProvider.Testing, Microsoft.AspNetCore.Mvc.Testing, xUnit; verify `dotnet test` runs with 0 tests and exit code 0
+- [ ] 2.3 Wire the composition root: `TimeProvider`, `BusinessClock` (Europe/Madrid), DbContext with migrations applied at startup, CORS for `http://localhost:4200`, enum-as-string JSON, port 5080; verify the API starts and responds on `http://localhost:5080`
+
+## 3. API cross-cutting behavior — owners: test-writer → backend-dev · Track A
+
+- [ ] 3.1 test-writer: integration tests using **test-only endpoints** registered in the test host for: `api-errors` "One error format" (validation and business-rule shapes), "Malformed JSON", "Unparseable date", "Unexpected error hides internals", "Codes are stable"; `premium-ledger` agent header rules (missing, blank, too long, reads need no header); `quote-review` "Current rule readable"; verify they compile and fail
+- [ ] 3.2 backend-dev: global exception handler, FluentValidation → VALIDATION_FAILED mapping with the field-code table, `JsonException` path → INVALID_FORMAT, `X-Agent-Name` endpoint filter, `traceId`; verify the 3.1 error and header tests pass
+- [ ] 3.3 backend-dev: `GET /api/reference` from domain constants and `QuoteReview` options; verify "Current rule readable" passes
+
+## 4. Rating domain — owners: test-writer → backend-dev · Track A
+
+- [ ] 4.1 test-writer: unit tests for every `premium-rating` scenario against the signatures in design.md D12; verify they compile against stubs and fail
+- [ ] 4.2 backend-dev: implement `Money.Round`, `PremiumCalculator`, `PolicyTerm` (29 February rule), `ProRata` in `Northgate.Domain`; verify all 4.1 tests pass and the domain project has no infrastructure references
+
+## 5. Quotes and review — owners: test-writer → backend-dev · Track A
+
+- [ ] 5.1 test-writer: tests for all `quote-management` scenarios, all `quote-review` scenarios except "Current rule readable" (done in 3.1), the `api-errors` field-code scenarios that use the quote form, and "Unknown quote on review decision"; domain rules as unit tests (proposing `Quote` signatures per D12), HTTP behavior as integration tests with `FakeTimeProvider`; verify they fail
+- [ ] 5.2 backend-dev: `Quotes` and `NumberSequences` tables + migration, numbering by Madrid creation year, derived quote status, review evaluation storing `{code, message}`, `QuoteReview` options with startup validation; verify the domain tests from 5.1 pass
+- [ ] 5.3 backend-dev: endpoints create / list / get / approve / reject with validators, four-eyes check, and `Version` concurrency token; verify all 5.1 tests pass, including "Concurrent decisions"
+
+## 6. Issue and premium ledger — owners: test-writer → backend-dev · Track A
+
+- [ ] 6.1 test-writer: tests for all `policy-issuance` scenarios, `api-errors` "Business-rule error shape" and "Unknown quote on issue", and the `premium-ledger` scenarios on record content and append-only (including direct SQL UPDATE/DELETE against the triggers, and "Missing header" on issue); verify they fail
+- [ ] 6.2 backend-dev: `Policies` (with `BusinessNameSearch`), `PolicyVersions`, `PremiumMovements` tables, unique index on `Policies.QuoteId`, concurrency tokens, append-only triggers in a migration; verify the trigger tests pass
+- [ ] 6.3 backend-dev: `POST /api/policies` with status-based error mapping and one-transaction write; verify all 6.1 tests pass, including "Concurrent issue"
+
+## 7. Endorsement and cancellation — owners: test-writer → backend-dev · Track A
+
+- [ ] 7.1 test-writer: tests for all `policy-endorsement` and `policy-cancellation` scenarios (including "Concurrent changes to a policy"), `premium-ledger` "Failure leaves nothing behind" and "Blank header" on cancellation, `api-errors` "Unknown policy"; verify they fail
+- [ ] 7.2 backend-dev: domain operations for endorsement (new version, pro-rata movement, sequence and range checks, NO_CHANGE) and cancellation (refund, status, movement on the version in force); verify the domain tests from 7.1 pass
+- [ ] 7.3 backend-dev: endpoints `POST .../endorsements` and `POST .../cancellation` with validators, rule order, and `Policies.Version` incremented on every change; verify all 7.1 tests pass
+
+## 8. History and search — owners: test-writer → backend-dev · Track A
+
+- [ ] 8.1 test-writer: tests for all `policy-history` and `policy-search` scenarios, `premium-ledger` "Read requests do not need it", `api-errors` "Malformed number in the path" and "Page size too large"; verify they fail
+- [ ] 8.2 backend-dev: `GET /api/policies/{policyNumber}` (versions, movements, premium in force, net premium) and `GET /api/policies` (query on `BusinessNameSearch`, derived-status filter, pagination, ordering); verify all 8.1 tests pass
+- [ ] 8.3 backend-dev: Development-only seed loaded when the database is empty: quotes (one PendingReview) and policies in each status. Expired and past policies are written **directly to the database**, bypassing domain rules (backdated issue is forbidden) but still inserting movements through the append-only table; verify a fresh start shows Active, Cancelled, and Expired policies via `GET /api/policies`
+
+## 9. Frontend foundation — owner: frontend-dev (Sonnet) · Track B (parallel with Track A)
+
+- [ ] 9.1 Create the Angular 21 app in `prueba/src/frontend/` (standalone, routing, strict mode), dev proxy `/api` → `http://localhost:5080`; verify `npm run build` and `npm test` succeed
+- [ ] 9.2 Generate API types from the contract with `openapi-typescript` into `src/app/api/schema.ts` with an npm script; verify the script regenerates the file without diffs
+- [ ] 9.3 App shell: top bar with agent name (localStorage), navigation, notice area; `X-Agent-Name` interceptor; tests first: writes carry the header, reads work without it, write buttons are disabled until a name is set; verify tests pass
+- [ ] 9.4 Error handling: parse Problem Details into `ApiError`, messages mapped from code (QUOTE_EXPIRED, QUOTE_START_DATE_PASSED, SELF_APPROVAL_NOT_ALLOWED, CONFLICT, and the rest of the catalogue), fallback to `detail`, network failure, field errors copied onto form controls; tests first for every frontend scenario in `api-errors`; verify tests pass
+
+## 10. Frontend quotes — owner: frontend-dev · Track B
+
+- [ ] 10.1 New quote form (business types from `/api/reference`), a panel explaining the **current review rule** from `/api/reference`, result panel with premium, validity, status, review reasons; tests first: API field errors appear at the fields and the rule panel shows the configured thresholds; verify tests pass
+- [ ] 10.2 Quote list with status filter and pagination (review queue), quote detail with Issue / Approve / Reject (reason dialog) shown according to status; tests first for which actions appear per status; verify tests pass
+- [ ] 10.3 After Issue, navigate to the new policy detail; on 409 reload the quote; verify with component tests using a mocked service
+
+## 11. Frontend policies — owner: frontend-dev · Track B
+
+- [ ] 11.1 Policy search page: query box, status filter, paginated table; tests first: changing filters calls the service with the right parameters; verify tests pass
+- [ ] 11.2 Policy detail: summary (status, term, insured value, premium in force, net premium charged), versions table, movements table (type, effective date, signed amount, agent, time, reason); tests first: renders a policy with two versions and three movements; verify tests pass
+- [ ] 11.3 Endorsement and cancellation forms on the detail page (hidden when not Active), refreshing the detail on success, showing API errors, reloading on 409; tests first for success refresh and a POLICY_NOT_ACTIVE notice; verify tests pass
+
+## 12. Integration and independent review — owners: checker (Haiku), spec-reviewer (Opus), main session
+
+- [ ] 12.1 checker: run all backend and frontend tests and `openspec validate --all --strict`; grep for `DateTime.Now`, `DateTime.UtcNow`, `double`/`float` money; verify all PASS
+- [ ] 12.2 Run backend and frontend together from a clean clone following the README steps; walk through quote → review → issue → endorse → cancel → history → search; verify each step against the scenarios and record the result
+- [ ] 12.3 spec-reviewer (fresh context, spec + diff only): traceability matrix requirement → scenario → test → code, findings ranked by severity; verify every blocker and major finding is fixed or explicitly accepted in the README
+- [ ] 12.4 Main session: fill every README section (AI tools, spec summary, decisions, discarded options, corrections from `ai-log.md`, how to run, observations and cuts); verify no section still says "(your answer)"
+
+## Workflow follow-up
+
+- Archive the change (`openspec archive northgate-policy-admin`) after group 12 is reviewed, so `openspec/specs/` holds the final specification.
+- Verify `openspec validate --all --strict` passes after archiving.
