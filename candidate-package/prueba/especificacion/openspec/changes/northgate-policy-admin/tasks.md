@@ -28,8 +28,8 @@ How to read this list:
 
 ## 4. Rating domain — owners: test-writer → backend-dev · Track A
 
-- [ ] 4.1 test-writer: unit tests for every `premium-rating` scenario against the signatures in design.md D12; verify they compile against stubs and fail
-- [ ] 4.2 backend-dev: implement `Money.Round`, `PremiumCalculator`, `PolicyTerm` (29 February rule), `ProRata` in `Northgate.Domain`; verify all 4.1 tests pass and the domain project has no infrastructure references
+- [x] 4.1 test-writer: unit tests for every `premium-rating` scenario against the signatures in design.md D12; verify they compile against stubs and fail
+- [x] 4.2 backend-dev: implement `Money.Round`, `PremiumCalculator`, `PolicyTerm` (29 February rule), `ProRata` in `Northgate.Domain`; verify all 4.1 tests pass and the domain project has no infrastructure references
 
 ## 5. Quotes and review — owners: test-writer → backend-dev · Track A
 

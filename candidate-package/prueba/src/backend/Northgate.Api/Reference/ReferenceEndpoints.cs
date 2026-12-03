@@ -16,7 +16,7 @@ public sealed class QuoteReviewOptions
 
     public static bool IsValid(QuoteReviewOptions o) =>
         o.GeneralThreshold > 0 && o.HazardousThreshold > 0
-        && o.HazardousTrades.All(t => RatingConstants.BusinessTypes.Any(b => b.Code == t));
+        && o.HazardousTrades.All(t => RatingConstants.BusinessTypes.Any(b => b.Type.ToString() == t));
 }
 
 public static class ReferenceEndpoints
@@ -34,7 +34,7 @@ public static class ReferenceEndpoints
     {
         app.MapGet("/api/reference", (IOptions<QuoteReviewOptions> review) => new
         {
-            businessTypes = RatingConstants.BusinessTypes.Select(b => new { code = b.Code, name = b.Name, ratePerThousand = b.RatePerThousand }),
+            businessTypes = RatingConstants.BusinessTypes.Select(b => new { code = b.Type.ToString(), name = b.Name, ratePerThousand = b.RatePerThousand }),
             ratingRules = new
             {
                 insuredValueMin = RatingConstants.InsuredValueMin,
