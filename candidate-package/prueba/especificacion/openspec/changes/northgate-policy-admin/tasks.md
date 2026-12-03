@@ -45,14 +45,14 @@ How to read this list:
 
 ## 7. Endorsement and cancellation — owners: test-writer → backend-dev · Track A
 
-- [ ] 7.1 test-writer: tests for all `policy-endorsement` and `policy-cancellation` scenarios (including "Concurrent changes to a policy"), `premium-ledger` "Failure leaves nothing behind" and "Blank header" on cancellation, `api-errors` "Unknown policy"; inject the movement failure with a test `DbCommandInterceptor` (design.md D11); verify they fail
-- [ ] 7.2 backend-dev: domain operations for endorsement (new version, pro-rata movement, sequence and range checks, NO_CHANGE) and cancellation (refund, status, movement on the version in force); verify the domain tests from 7.1 pass
-- [ ] 7.3 backend-dev: endpoints `POST .../endorsements` and `POST .../cancellation` with validators, rule order, and `Policies.Version` incremented on every change; verify all 7.1 tests pass
+- [x] 7.1 test-writer: tests for all `policy-endorsement` and `policy-cancellation` scenarios (including "Concurrent changes to a policy"), `premium-ledger` "Failure leaves nothing behind" and "Blank header" on cancellation, `api-errors` "Unknown policy"; inject the movement failure with a test `DbCommandInterceptor` (design.md D11); verify they fail
+- [x] 7.2 backend-dev: domain operations for endorsement (new version, pro-rata movement, sequence and range checks, NO_CHANGE) and cancellation (refund, status, movement on the version in force); verify the domain tests from 7.1 pass
+- [x] 7.3 backend-dev: endpoints `POST .../endorsements` and `POST .../cancellation` with validators, rule order, and `Policies.Version` incremented on every change; verify all 7.1 tests pass
 
 ## 8. History and search — owners: test-writer → backend-dev · Track A
 
 - [ ] 8.1 test-writer: tests for all `policy-history` and `policy-search` scenarios, `premium-ledger` "Read requests do not need it", `api-errors` "Malformed number in the path", "Malformed number in a query parameter", and "Page size too large"; verify they fail
-- [ ] 8.2 backend-dev: `GET /api/policies/{policyNumber}` (versions, movements, premium in force, net premium) and `GET /api/policies` (query on `BusinessNameSearch`, derived-status filter, pagination, ordering by `IssuedAt DESC, Id DESC`); verify all 8.1 tests pass
+- [ ] 8.2 backend-dev: `GET /api/policies/{policyNumber}` (versions, movements, premium in force, net premium; the endpoint was added early in group 7 because the 7.1 tests read the policy back — 8.2 verifies it against the 8.1 tests) and `GET /api/policies` (query on `BusinessNameSearch`, derived-status filter, pagination, ordering by `IssuedAt DESC, Id DESC`); verify all 8.1 tests pass
 - [ ] 8.3 backend-dev: Demo seed loaded when `Seed:Enabled` is true and the database is empty: quotes (one PendingReview) and policies in each status. Expired and past policies are written **directly to the database**, bypassing domain rules (backdated issue is forbidden) but still inserting movements through the append-only table; verify a fresh start shows Active, Cancelled, and Expired policies via `GET /api/policies`
 
 ## 9. Frontend foundation — owner: frontend-dev (Sonnet) · Track B (parallel with Track A)

@@ -91,6 +91,46 @@ public sealed class Policy
         return policy;
     }
 
+    /// <summary>Creates the next version and an Endorsement movement (R03). Rules in order: active, range, sequence, no change; on failure nothing changes.</summary>
+    public void Endorse(decimal newInsuredValue, DateOnly effectiveDate, string reason, DateOnly today, DateTime recordedAt, string agent)
+    {
+        var latest = CheckChangeAllowed(effectiveDate, today);
+        if (newInsuredValue == latest.InsuredValue)
+            throw new BusinessRuleException("NO_CHANGE", "The new insured value is the same as the current insured value.");
+
+        var newPremium = PremiumCalculator.AnnualPremium(BusinessType, newInsuredValue);
+        var amount = ProRata.Amount(newPremium - latest.AnnualPremium, Term.DaysRemaining(effectiveDate), Term.Days);
+        var number = latest.VersionNumber + 1;
+        _versions.Add(new PolicyVersion(number, effectiveDate, newInsuredValue, newPremium, recordedAt, agent));
+        _movements.Add(new PremiumMovement(MovementType.Endorsement, number, effectiveDate, amount, recordedAt, agent, reason));
+        Version++;
+    }
+
+    /// <summary>Records a Cancellation movement on the version in force and cancels the policy (R04). Rules in order: active, range, sequence.</summary>
+    public void Cancel(DateOnly effectiveDate, string reason, DateOnly today, DateTime recordedAt, string agent)
+    {
+        var latest = CheckChangeAllowed(effectiveDate, today);
+        var amount = -ProRata.Amount(latest.AnnualPremium, Term.DaysRemaining(effectiveDate), Term.Days);
+        _movements.Add(new PremiumMovement(MovementType.Cancellation, latest.VersionNumber, effectiveDate, amount, recordedAt, agent, reason));
+        IsCancelled = true;
+        CancellationEffectiveDate = effectiveDate;
+        Version++;
+    }
+
+    private PolicyVersion CheckChangeAllowed(DateOnly effectiveDate, DateOnly today)
+    {
+        if (StatusOn(today) != PolicyStatus.Active)
+            throw new BusinessRuleException("POLICY_NOT_ACTIVE", $"Policy {PolicyNumber} is not active.");
+        if (effectiveDate < today || !Term.Contains(effectiveDate))
+            throw new BusinessRuleException("EFFECTIVE_DATE_OUT_OF_RANGE",
+                $"The effective date must be today or later and within the term {Term.Start:yyyy-MM-dd} to {Term.End:yyyy-MM-dd}.");
+        var latest = _versions.MaxBy(v => v.VersionNumber)!;
+        if (effectiveDate < latest.EffectiveDate)
+            throw new BusinessRuleException("EFFECTIVE_DATE_OUT_OF_SEQUENCE",
+                $"The effective date cannot be earlier than the latest version ({latest.EffectiveDate:yyyy-MM-dd}).");
+        return latest;
+    }
+
     public PolicyStatus StatusOn(DateOnly today)
     {
         if (IsCancelled) return PolicyStatus.Cancelled;

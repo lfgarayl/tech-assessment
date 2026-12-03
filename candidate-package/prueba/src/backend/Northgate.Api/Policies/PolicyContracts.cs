@@ -5,6 +5,12 @@ namespace Northgate.Api.Policies;
 /// <summary>Body of POST /api/policies. The number is nullable so that the validator reports REQUIRED (design D3).</summary>
 public sealed record IssuePolicyRequest(string? QuoteNumber);
 
+/// <summary>Body of POST /api/policies/{n}/endorsements. Fields are nullable so that the validator reports REQUIRED (design D3).</summary>
+public sealed record EndorsementRequest(decimal? NewInsuredValue, DateOnly? EffectiveDate, string? Reason);
+
+/// <summary>Body of POST /api/policies/{n}/cancellation.</summary>
+public sealed record CancellationRequest(DateOnly? EffectiveDate, string? Reason);
+
 public sealed record PolicyVersionResponse(int VersionNumber, DateOnly EffectiveDate, decimal InsuredValue, decimal AnnualPremium,
     DateTime RecordedAt, string RecordedBy)
 {
