@@ -15,6 +15,9 @@ import { NoticeService } from '../core/notice.service';
     }
   `,
   styles: `
+    /* Sticky so the notice stays visible when the action that caused it is further down the page
+       (for example the cancellation form at the bottom of the policy detail). */
+    :host { display: block; position: sticky; top: 0; z-index: 10; }
     .notice { display: flex; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; background: #e8f1fb; border-bottom: 2px solid #3b7bbf; }
     .notice.error { background: #fdecea; border-color: #c0392b; }
     small { display: block; opacity: .8; }

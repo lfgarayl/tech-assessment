@@ -129,7 +129,7 @@ What you considered and rejected, and the reason.
 
 Concrete cases where AI-generated output was wrong, incomplete, or contradicted your specification, what you did about it, and how you detected it.
 
-All 19 cases are in [`ai-log.md`](ai-log.md) with what, how it was detected, and what was done. The most significant:
+All 20 cases are in [`ai-log.md`](ai-log.md) with what, how it was detected, and what was done. The most significant:
 
 | # | What the AI got wrong | How it was detected | What was done |
 |---|---|---|---|
@@ -207,6 +207,8 @@ Known limits of your solution, what you would do with more time, and anything el
 - `openspec validate --all --strict` passes, and `npm audit` reports no runtime vulnerabilities.
 - The final independent review found no blockers or majors. Its traceability matrix maps every requirement and scenario to tests and code.
 
+**Points found outside the specification:** [`prueba/especificacion/implementation-findings.md`](prueba/especificacion/implementation-findings.md) lists everything implementation and manual testing turned up that the spec did not settle. That includes one bug found in the browser (a business-error notice could appear off-screen, now fixed), the human's spec decisions, the open points implemented as chosen, and the proposals not built.
+
 **Known limits, accepted deliberately:**
 - **No idempotency key on `POST /api/quotes`:** a client retry after a network failure can create a duplicate quote. Issuing a policy is protected by the one-policy-per-quote index.
 - **Concurrency detects overlapping requests only**, not edits made from a stale screen: `Version` is not exposed as an ETag. This meets A21 as written.
@@ -225,6 +227,7 @@ Known limits of your solution, what you would do with more time, and anything el
 - A non-owner database role for the API, with migrations run as a separate deployment step.
 - Browser end-to-end tests (Playwright) on top of the scripted API walkthrough.
 - An unprivileged nginx image.
+- Make the Madrid business date visible in date fields (finding U1): agents outside that time zone can otherwise pick a date the API treats as yesterday.
 
 **Process notes:**
 - The work followed `prueba/especificacion/openspec/changes/northgate-policy-admin/tasks.md` group by group, and the commit history matches those groups.
