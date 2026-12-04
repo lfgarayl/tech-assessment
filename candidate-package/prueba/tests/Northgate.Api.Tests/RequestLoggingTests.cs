@@ -50,6 +50,23 @@ public class RequestLoggingTests(PostgresFixture postgres)
         var scopes = entry.ScopeValues();
         Assert.Equal("ana", scopes.GetValueOrDefault("Agent"));
         Assert.True(HttpTestHelpers.IsHex32(scopes.GetValueOrDefault("TraceId")));
+        // Each scope prints as readable text (the JSON console writes it as "Message"), never as a type name.
+        Assert.Contains(entry.Scopes, s => s?.ToString() == "Agent:ana");
+        Assert.DoesNotContain(entry.Scopes, s => s?.ToString()?.StartsWith("System.", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public async Task One_entry_per_request_without_agent_has_no_Agent_and_no_empty_scope()
+    {
+        var (factory, client) = await StartAsync();
+        await using var _ = factory;
+
+        var response = await client.GetAsync("/api/reference");
+
+        Assert.Equal(200, (int)response.StatusCode);
+        var entry = Assert.Single(factory.Logs.RequestEntries());
+        Assert.False(entry.ScopeValues().ContainsKey("Agent"));
+        Assert.DoesNotContain(entry.Scopes, s => s is IEnumerable<KeyValuePair<string, object?>> pairs && !pairs.Any());
     }
 
     [Fact]

@@ -97,10 +97,10 @@ The significant decisions you made, and why.
 - **Frozen contract and two parallel tracks.** The frontend (Angular 21, standalone components, signals, reactive forms) was built against `openapi.yaml`, with types generated from it, at the same time as the backend.
 - **Test-first and traceable.** Every spec scenario name appears in a test name. The final independent review traced every scenario to a test that asserts its expected result.
 - **Human decisions during the work:**
-  - Docker and PostgreSQL instead of SQLite.
-  - Logging in middleware.
-  - A design-review mode for the reviewer agent.
-  - Four-eyes name comparison that ignores case and spaces.
+  - Docker and PostgreSQL instead of SQLite: The need of having a product production ready and not usage of SQL Lite.
+  - Logging in middleware: All logging is required, for traceability and Observability
+  - A design-review mode for the reviewer agent: The design agent was a tool to match my expectations on the design and little instructions I Left
+  - Four-eyes name comparison that ignores case and spaces
   - Status errors take precedence over the four-eyes check.
 
   The first three are in `ai-log.md` under "Decisions changed by the human"; the last two are in correction 15.
@@ -129,7 +129,7 @@ What you considered and rejected, and the reason.
 
 Concrete cases where AI-generated output was wrong, incomplete, or contradicted your specification, what you did about it, and how you detected it.
 
-All 20 cases are in [`ai-log.md`](ai-log.md) with what, how it was detected, and what was done. The most significant:
+All 21 cases are in [`ai-log.md`](ai-log.md) with what, how it was detected, and what was done. The most significant:
 
 | # | What the AI got wrong | How it was detected | What was done |
 |---|---|---|---|
@@ -171,7 +171,7 @@ docker compose up --build     # first run downloads images and builds: a few min
 
 ```bash
 cd prueba/src/backend
-dotnet test Northgate.slnx    # Northgate.Domain.Tests: 92, Northgate.Api.Tests: 183
+dotnet test Northgate.slnx    # Northgate.Domain.Tests: 92, Northgate.Api.Tests: 184
 ```
 
 **Frontend tests.** Needs Node 24 or later.
@@ -179,7 +179,7 @@ dotnet test Northgate.slnx    # Northgate.Domain.Tests: 92, Northgate.Api.Tests:
 ```bash
 cd prueba/src/frontend
 npm ci
-npm test -- --watch=false     # 58 tests (Vitest through the Angular test builder; don't run `npx vitest` directly)
+npm test -- --watch=false     # 74 tests (Vitest through the Angular test builder; don't run `npx vitest` directly)
 ```
 
 **End-to-end walkthrough** of the running compose stack, going through the frontend container's proxy: quote → review → issue → endorse → cancel → history → search, plus error cases (24 steps). Needs Node 24 or later.
@@ -202,12 +202,12 @@ node tests/e2e/walkthrough.mjs
 Known limits of your solution, what you would do with more time, and anything else the reader should know.
 
 **State at submission:**
-- All tests pass: 92 domain, 183 API integration and 58 frontend tests.
-- The scripted end-to-end walkthrough passes all 24 steps.
+- All tests pass: 92 domain, 184 API integration and 74 frontend tests.
+- From a fresh clone, `docker compose up --build` starts all three containers on an empty database, and the scripted end-to-end walkthrough passes all 24 steps. The same flow was also walked through by hand in the browser.
 - `openspec validate --all --strict` passes, and `npm audit` reports no runtime vulnerabilities.
 - The final independent review found no blockers or majors. Its traceability matrix maps every requirement and scenario to tests and code.
 
-**Points found outside the specification:** [`prueba/especificacion/implementation-findings.md`](prueba/especificacion/implementation-findings.md) lists everything implementation and manual testing turned up that the spec did not settle. That includes one bug found in the browser (a business-error notice could appear off-screen, now fixed), the human's spec decisions, the open points implemented as chosen, and the proposals not built.
+**Points found outside the specification:** [`prueba/especificacion/implementation-findings.md`](prueba/especificacion/implementation-findings.md) lists everything implementation and manual testing turned up that the spec did not settle. That includes one bug found in the browser (a business-error notice could appear off-screen, now fixed), three UI improvements requested after the browser walkthrough (a start-page link, an explicit "Acting as" agent label, a thousands mask on money fields), the human's spec decisions, the open points implemented as chosen, and the proposals not built.
 
 **Known limits, accepted deliberately:**
 - **No idempotency key on `POST /api/quotes`:** a client retry after a network failure can create a duplicate quote. Issuing a policy is protected by the one-policy-per-quote index.
@@ -217,6 +217,7 @@ Known limits of your solution, what you would do with more time, and anything el
 - **The API's database role owns the schema**, so it could drop its own append-only triggers. Production would use a separate non-owner role without UPDATE, DELETE or TRUNCATE rights (ADR-005).
 - **The `web` container runs nginx with its default root master process.** Only the API was required to be non-root, and it is.
 - **Small UI and log details:** after a 422 on Issue the quote page shows the notice but doesn't reload (the spec requires a reload only on 409), and routes mapped at a group root are logged with a trailing slash.
+- **Date fields show the agent's own date, not Madrid's (finding U1).** "Today" is the Madrid date (A11), so an agent in another time zone can pick, near midnight, a date the API rejects as past (422 with a clear notice). Left as is by decision: the API rule is correct and the message explains it; the improvement is listed below.
 - **No authentication:** the acting agent is a free-text header, as the statement allows. Anyone can claim any agent name, so four-eyes is a workflow control, not a security control.
 - **Observability stops at structured JSON logs on stdout** with W3C trace ids. There are no metrics, tracing backend or dashboards.
 
@@ -232,4 +233,4 @@ Known limits of your solution, what you would do with more time, and anything el
 **Process notes:**
 - The work followed `prueba/especificacion/openspec/changes/northgate-policy-admin/tasks.md` group by group, and the commit history matches those groups.
 - The frontend groups ran in parallel git worktrees and were merged back.
-- The specification is kept as the active OpenSpec change (`openspec/changes/northgate-policy-admin/`), so its proposal, design and task history stay together. Archiving it (`openspec archive northgate-policy-admin`) would merge the specs into `openspec/specs/`.
+- The specification is kept as the active OpenSpec change (`openspec/changes/northgate-policy-admin/`), so its proposal, design and task history stay together. It is deliberately not archived; archiving it (`openspec archive northgate-policy-admin`) would merge the specs into `openspec/specs/`.

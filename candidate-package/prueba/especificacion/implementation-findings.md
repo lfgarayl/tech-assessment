@@ -19,7 +19,7 @@ Status values:
 
 | # | Finding | Status |
 |---|---|---|
-| U1 | **Which date is "today".** Business dates use Europe/Madrid (A11). An agent in another time zone sees their own date in the date picker, so near midnight they can pick a date the API treats as yesterday. Found with B1, when Madrid had already passed midnight. Option 1: set the date fields' minimum to Madrid's date. Option 2: name the date in the message ("on or after 2026-12-04, Madrid date"). | **Proposed** |
+| U1 | **Which date is "today".** Business dates use Europe/Madrid (A11). An agent in another time zone sees their own date in the date picker, so near midnight they can pick a date the API treats as yesterday. Found with B1, when Madrid had already passed midnight. Option 1: set the date fields' minimum to Madrid's date. Option 2: name the date in the message ("on or after 2026-12-04, Madrid date"). | **Accepted** (human decision): not built; listed in the README under known limits and "With more time" |
 | U2 | **No reload after a 422 on Issue.** After QUOTE_ALREADY_ISSUED or QUOTE_EXPIRED the quote page shows the notice, but the stale Issue button stays until a reload. The spec requires a reload only on 409. Code review m9. | **Accepted** |
 | U3 | **When search runs.** The policy search runs on Enter or the Search button, not as you type. The spec is silent. | **Implemented as chosen** |
 | U4 | **POLICY_NOT_ACTIVE reloads the policy**, so the endorse and cancel forms disappear. The spec requires a reload only on 409. | **Implemented as chosen** |

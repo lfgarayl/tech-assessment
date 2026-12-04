@@ -16,10 +16,9 @@ public sealed class RequestLoggingMiddleware(RequestDelegate next, ILogger<Reque
 
         var agent = context.Request.Headers[EndpointFilterExtensions.AgentHeader].ToString().Trim();
         if (agent.Length > EndpointFilterExtensions.AgentNameMaxLength) agent = agent[..EndpointFilterExtensions.AgentNameMaxLength];
-        var scope = new Dictionary<string, object?>();
-        if (agent.Length > 0) scope["Agent"] = agent;
-
-        using var _ = logger.BeginScope(scope);
+        // A template scope prints as "Agent:ana" and carries the Agent property; a dictionary scope would print its
+        // type name. Opened only when there is an agent, so reads without the header get no empty scope.
+        using var _ = agent.Length > 0 ? logger.BeginScope("Agent:{Agent}", agent) : null;
         var start = time.GetTimestamp();
         try
         {
