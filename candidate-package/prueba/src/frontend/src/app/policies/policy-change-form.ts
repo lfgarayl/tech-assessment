@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { ApiError, isApiError } from '../core/api-error';
 import { applyFieldErrors, fieldErrorMessage } from '../core/form-errors';
+import { MoneyInputDirective } from '../core/money-input';
 import { RequiresAgentDirective } from '../core/requires-agent.directive';
 import type { PolicyDetail } from './policy.models';
 
@@ -15,13 +16,13 @@ export interface PolicyChange {
 /** Endorsement (with insured value) or cancellation (without) form. Rating and rules stay on the API. */
 @Component({
   selector: 'app-policy-change-form',
-  imports: [ReactiveFormsModule, RequiresAgentDirective],
+  imports: [ReactiveFormsModule, RequiresAgentDirective, MoneyInputDirective],
   template: `
     <form [formGroup]="form" (ngSubmit)="submit()" novalidate class="change-form">
       <h3>{{ title() }}</h3>
       @if (withInsuredValue()) {
         <label>New insured value
-          <input formControlName="newInsuredValue" type="number" step="0.01" />
+          <input appMoneyInput formControlName="newInsuredValue" placeholder="e.g. 250,000.00" />
           @if (message('newInsuredValue'); as m) { <span class="field-error" role="alert">{{ m }}</span> }
         </label>
       }

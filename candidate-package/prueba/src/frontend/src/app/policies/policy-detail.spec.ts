@@ -113,7 +113,7 @@ describe('Policy detail', () => {
     (el.querySelector('.endorse form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
     expect(el.querySelector('.endorse .field-error')?.textContent).toContain('between 10,000.00 and 2,000,000.00');
-    expect((el.querySelector('.endorse [formcontrolname="newInsuredValue"]') as HTMLInputElement).value).toBe('5000');
+    expect((el.querySelector('.endorse [formcontrolname="newInsuredValue"]') as HTMLInputElement).value).toBe('5,000');
     expect(TestBed.inject(NoticeService).notice()).toBeNull();
   });
 

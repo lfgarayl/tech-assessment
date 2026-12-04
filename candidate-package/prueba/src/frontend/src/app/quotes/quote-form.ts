@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { isApiError } from '../core/api-error';
 import { fieldErrorMessage, applyFieldErrors } from '../core/form-errors';
 import { NoticeService } from '../core/notice.service';
+import { MoneyInputDirective } from '../core/money-input';
 import { RequiresAgentDirective } from '../core/requires-agent.directive';
 import { Quote, ReferenceData } from './quote.models';
 import { QuoteSummary } from './quote-summary';
@@ -13,7 +14,7 @@ import { ReviewRulePanel } from './review-rule-panel';
 
 @Component({
   selector: 'app-quote-form',
-  imports: [ReactiveFormsModule, RouterLink, RequiresAgentDirective, QuoteSummary, ReviewRulePanel],
+  imports: [ReactiveFormsModule, RouterLink, RequiresAgentDirective, MoneyInputDirective, QuoteSummary, ReviewRulePanel],
   template: `
     <h1>New quote</h1>
     @if (reference(); as ref) {
@@ -34,7 +35,7 @@ import { ReviewRulePanel } from './review-rule-panel';
         @if (error('businessType'); as m) { <span class="field-error" role="alert">{{ m }}</span> }
       </label>
       <label>Insured value
-        <input type="number" step="0.01" formControlName="insuredValue" />
+        <input appMoneyInput formControlName="insuredValue" placeholder="e.g. 250,000.00" />
         @if (error('insuredValue'); as m) { <span class="field-error" role="alert">{{ m }}</span> }
       </label>
       <label>Start date

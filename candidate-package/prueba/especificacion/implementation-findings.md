@@ -23,6 +23,9 @@ Status values:
 | U2 | **No reload after a 422 on Issue.** After QUOTE_ALREADY_ISSUED or QUOTE_EXPIRED the quote page shows the notice, but the stale Issue button stays until a reload. The spec requires a reload only on 409. Code review m9. | **Accepted** |
 | U3 | **When search runs.** The policy search runs on Enter or the Search button, not as you type. The spec is silent. | **Implemented as chosen** |
 | U4 | **POLICY_NOT_ACTIVE reloads the policy**, so the endorse and cancel forms disappear. The spec requires a reload only on 409. | **Implemented as chosen** |
+| U5 | **No way back to the start page from the top bar.** Found by the human in manual use. | **Implemented (human request):** the "Northgate Cover" brand links to `/` (the new-quote page) |
+| U6 | **Unclear which agent is acting.** The name field saved on blur, with no sign it had been taken. Found by the human in manual use. | **Implemented (human request):** a **Set** button (or Enter) stores the name and replaces the field with an "Acting as {name}" label; **Change** reopens it. Typing alone no longer changes the agent. The design's rule still holds: the name is entered in the top bar, kept in `localStorage`, and write actions stay disabled until it is set |
+| U7 | **Insured values were plain number inputs**, hard to read at 1500000. Found by the human in manual use. | **Implemented (human decision on format):** a mask groups thousands while typing, 1,234,567.89, the same format the spec and the app's tables use; at most 2 decimals can be typed; blur completes them (250,000.00). The API still receives a plain number, and its 400 checks are unchanged |
 
 ## Rules the spec left open
 

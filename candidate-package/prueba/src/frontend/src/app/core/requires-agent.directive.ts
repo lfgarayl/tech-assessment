@@ -6,7 +6,7 @@ import { AgentService } from './agent.service';
   selector: '[appRequiresAgent]',
   host: {
     '[attr.disabled]': 'agent.canWrite() ? null : ""',
-    '[attr.title]': 'agent.canWrite() ? null : "Enter your agent name in the top bar first"',
+    '[attr.title]': 'agent.canWrite() ? null : "Set your agent name in the top bar first"',
   },
 })
 export class RequiresAgentDirective {

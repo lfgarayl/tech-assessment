@@ -88,7 +88,7 @@ describe('New quote form', () => {
     const byLabel = (t: string) => labels.find((l) => l.textContent?.includes(t))!;
     expect(byLabel('Insured value').querySelector('.field-error')?.textContent).toContain('between 10,000.00');
     expect(byLabel('Business name').querySelector('.field-error')?.textContent).toContain('too short');
-    expect((el.querySelector('[formControlName=insuredValue]') as HTMLInputElement).value).toBe('5000');
+    expect((el.querySelector('[formControlName=insuredValue]') as HTMLInputElement).value).toBe('5,000');
     expect((el.querySelector('[formControlName=businessName]') as HTMLInputElement).value).toBe('A');
     expect(TestBed.inject(NoticeService).notice()).toBeNull();
   });
